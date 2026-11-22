@@ -302,10 +302,7 @@ class PlayerCubit extends Cubit<PlayerUiState> {
           // actually begun — opening a stream can take seconds on a TV, and a
           // deliberate pause later must not bring the spinner back.
           loading: s.buffering || !_started,
-          streamBadge: computeStreamBadge(
-            bitRate: _controller.currentBitRate,
-            resolutionBadge: _controller.streamBadge,
-          ),
+          streamBadge: _streamBadge(),
         ),
       );
       // React only to actual play/pause transitions — not every position tick,
@@ -350,10 +347,7 @@ class PlayerCubit extends Cubit<PlayerUiState> {
         position: _controller.position,
         duration: _controller.duration,
         loading: !_started,
-        streamBadge: computeStreamBadge(
-          bitRate: _controller.currentBitRate,
-          resolutionBadge: _controller.streamBadge,
-        ),
+        streamBadge: _streamBadge(),
       ),
     );
 
@@ -392,12 +386,27 @@ class PlayerCubit extends Cubit<PlayerUiState> {
   /// needing to control a real [Timer].
   void _tickBitrate() {
     if (isClosed) return;
-    final badge = computeStreamBadge(
-      bitRate: _controller.currentBitRate,
-      resolutionBadge: _controller.streamBadge,
-    );
-    emit(state.copyWith(streamBadge: badge));
+    final b = _controller.currentBitRate;
+    if (b == null || b <= 0) {
+      _bitrateSamples.clear();
+    } else {
+      _bitrateSamples.add(b);
+      if (_bitrateSamples.length > bitrateWindow) _bitrateSamples.removeAt(0);
+    }
+    emit(state.copyWith(streamBadge: _streamBadge()));
   }
+
+  /// The instantaneous rate swings from 0 to several Mbps between reads, too
+  /// fast to read; the badge shows the average of the last 30 s instead.
+  static const bitrateWindow = 15;
+  final _bitrateSamples = <int>[];
+
+  String? _streamBadge() => computeStreamBadge(
+    bitRate: _bitrateSamples.isEmpty
+        ? _controller.currentBitRate
+        : _bitrateSamples.reduce((a, b) => a + b) ~/ _bitrateSamples.length,
+    resolutionBadge: _controller.streamBadge,
+  );
 
   // ignore: invalid_annotation_target
   /// Triggers one poll tick — **for testing only**.

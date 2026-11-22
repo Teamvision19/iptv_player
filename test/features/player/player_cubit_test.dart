@@ -555,27 +555,30 @@ void main() {
       expect(cubit.state.streamBadge, isNull);
     });
 
-    test('pollBitrateBadgeForTesting() updates badge on each call', () async {
-      // Start with 2 Mbps
-      controller.currentBitRate = 2000000;
-      await cubit.start();
-      expect(cubit.state.streamBadge, '2.0 Mbps');
+    test(
+      'pollBitrateBadgeForTesting() shows the average of recent samples',
+      () async {
+        // Start with 2 Mbps
+        controller.currentBitRate = 2000000;
+        await cubit.start();
+        expect(cubit.state.streamBadge, '2.0 Mbps');
 
-      // Simulate a timer tick with a different bitrate
-      controller.currentBitRate = 500000;
-      cubit.pollBitrateBadgeForTesting();
-      expect(cubit.state.streamBadge, '500 Kbps');
+        // Simulate a timer tick with a different bitrate
+        controller.currentBitRate = 500000;
+        cubit.pollBitrateBadgeForTesting();
+        expect(cubit.state.streamBadge, '500 Kbps');
 
-      // Another tick — back to high bitrate
-      controller.currentBitRate = 1500000;
-      cubit.pollBitrateBadgeForTesting();
-      expect(cubit.state.streamBadge, '1.5 Mbps');
+        // Another tick: the badge averages the samples, (0.5 + 1.5) / 2.
+        controller.currentBitRate = 1500000;
+        cubit.pollBitrateBadgeForTesting();
+        expect(cubit.state.streamBadge, '1.0 Mbps');
 
-      // bitRate drops to 0 → fallback to resolution (null in fake)
-      controller.currentBitRate = 0;
-      cubit.pollBitrateBadgeForTesting();
-      expect(cubit.state.streamBadge, isNull);
-    });
+        // bitRate drops to 0 → fallback to resolution (null in fake)
+        controller.currentBitRate = 0;
+        cubit.pollBitrateBadgeForTesting();
+        expect(cubit.state.streamBadge, isNull);
+      },
+    );
 
     test('pollBitrateBadgeForTesting() is a no-op after close()', () async {
       controller.currentBitRate = 1000000;
