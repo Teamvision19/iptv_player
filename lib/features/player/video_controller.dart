@@ -105,7 +105,9 @@ class VideoPlayerControllerAdapter implements PlayerController {
                   // where mpv rode the same links with 10-13s cached.
                   // Docs: "Large
                   // value is recommended. Latency is not affected."
-                  'buffer': '2000+30000',
+                  // 60 s ahead (~45 MB at 6 Mb/s) leaves room for the
+                  // 30 s refill after a stall, see refillAhead.
+                  'buffer': '2000+60000',
                 },
                 // MDK's own log. 'info' ships (decoder open/close, seeks,
                 // stream info, errors); FVP_CAPTURE raises it to every line
@@ -121,6 +123,7 @@ class VideoPlayerControllerAdapter implements PlayerController {
     // Re-entrant: PlayerCubit.retry() calls initialize again on the same
     // adapter, so drop whatever the failed attempt left behind.
     if (_controller != null) {
+      _endRefill();
       final old = _controller;
       _controller = null;
       _initialized = false;
@@ -139,6 +142,9 @@ class VideoPlayerControllerAdapter implements PlayerController {
     await _controller!.initialize();
     _initialized = true;
     _pendingStart = null;
+    _endRefill();
+    // fvp reports live streams with a near-infinite duration.
+    _isVod = _controller!.value.duration < const Duration(days: 1);
     if (startAt != null && startAt > Duration.zero) {
       if (Platform.isAndroid) {
         _pendingStart = startAt;
@@ -157,7 +163,85 @@ class VideoPlayerControllerAdapter implements PlayerController {
       _lastLoggedError = v.errorDescription;
       appLog.error('fvp error: ${v.errorDescription}');
     }
+    _checkRefill();
     _emit();
+  }
+
+  /// Seconds of movie/episode to have loaded before playing on after a stall.
+  ///
+  /// MDK resumes once 2 s is loaded, so a provider sending slower than the
+  /// file plays stalls every few seconds (Nov 21 on the TV: 112 stalls in
+  /// 40 min of a 6 Mb/s episode). Holding until 30 s is loaded turns that
+  /// into a few longer waits. Live is left alone: it arrives in real time.
+  static const refillAhead = Duration(seconds: 30);
+
+  bool _isVod = false;
+  // A seek's own load is not a stall: skips stay quick.
+  static const _seekGrace = Duration(seconds: 10);
+  DateTime _lastSeekAt = DateTime(0);
+  bool _wantPlay = false;
+  bool _refilling = false;
+  DateTime? _refillSince;
+  Timer? _refillTimer;
+
+  Duration _loadedAhead(VideoPlayerValue v) {
+    for (final r in v.buffered) {
+      if (r.start <= v.position + const Duration(seconds: 1) &&
+          r.end >= v.position) {
+        return r.end - v.position;
+      }
+    }
+    return Duration.zero;
+  }
+
+  void _checkRefill() {
+    final c = _controller;
+    if (c == null || !_isVod) return;
+    final v = c.value;
+    if (!_refilling) {
+      if (_wantPlay &&
+          _pendingStart == null &&
+          DateTime.now().difference(_lastSeekAt) > _seekGrace &&
+          v.isPlaying &&
+          v.isBuffering &&
+          v.position > const Duration(seconds: 3)) {
+        _refilling = true;
+        _refillSince = DateTime.now();
+        appLog.info(
+          'stall at ${v.position.inSeconds}s: holding for '
+          '${refillAhead.inSeconds}s of buffer',
+        );
+        unawaited(c.pause());
+        _refillTimer = Timer.periodic(
+          const Duration(milliseconds: 500),
+          // fvp refreshes buffered ranges only when asked for the position,
+          // which video_player stops doing while paused.
+          (_) {
+            if (_controller == c) c.position.then((_) => _checkRefill());
+          },
+        );
+      }
+      return;
+    }
+    final ahead = _loadedAhead(v);
+    final atEnd =
+        v.duration > Duration.zero &&
+        v.position + ahead >= v.duration - const Duration(seconds: 1);
+    if (ahead >= refillAhead || atEnd) {
+      final waited = DateTime.now().difference(_refillSince!);
+      appLog.info(
+        'refilled ${ahead.inSeconds}s in '
+        '${waited.inMilliseconds} ms, playing on',
+      );
+      _endRefill();
+      if (_wantPlay) unawaited(c.play());
+    }
+  }
+
+  void _endRefill() {
+    _refilling = false;
+    _refillTimer?.cancel();
+    _refillTimer = null;
   }
 
   String? _lastLoggedError;
@@ -168,10 +252,10 @@ class VideoPlayerControllerAdapter implements PlayerController {
     if (ctrl == null) return;
     _statusCtrl.add(
       PlayerStatus(
-        isPlaying: ctrl.value.isPlaying,
+        isPlaying: ctrl.value.isPlaying || _refilling,
         position: _pendingStart ?? ctrl.value.position,
         duration: ctrl.value.duration,
-        buffering: ctrl.value.isBuffering,
+        buffering: ctrl.value.isBuffering || _refilling,
       ),
     );
   }
@@ -186,6 +270,7 @@ class VideoPlayerControllerAdapter implements PlayerController {
 
   @override
   Future<void> play() async {
+    _wantPlay = true;
     await _controller?.play();
     final target = _pendingStart;
     if (target != null) unawaited(_resumeOnceRolling(target));
@@ -218,6 +303,7 @@ class VideoPlayerControllerAdapter implements PlayerController {
         '${DateTime.now().difference(opened).inMilliseconds} ms '
         '(at ${c.value.position.inMilliseconds} ms)',
       );
+      _lastSeekAt = DateTime.now();
       await c.seekTo(target);
       _pendingStart = null;
     }
@@ -226,12 +312,15 @@ class VideoPlayerControllerAdapter implements PlayerController {
 
   @override
   Future<void> pause() async {
+    _wantPlay = false;
+    _endRefill();
     await _controller?.pause();
   }
 
   @override
   Future<void> seek(Duration position) async {
     _pendingStart = null;
+    _lastSeekAt = DateTime.now();
     await _controller?.seekTo(position);
   }
 
@@ -255,7 +344,7 @@ class VideoPlayerControllerAdapter implements PlayerController {
   Duration get duration => _controller?.value.duration ?? Duration.zero;
 
   @override
-  bool get isPlaying => _controller?.value.isPlaying ?? false;
+  bool get isPlaying => (_controller?.value.isPlaying ?? false) || _refilling;
 
   @override
   String? get streamBadge {
@@ -278,6 +367,7 @@ class VideoPlayerControllerAdapter implements PlayerController {
 
   @override
   Future<void> dispose() async {
+    _endRefill();
     _controller?.removeListener(_onControllerUpdate);
     await _statusCtrl.close();
     await _controller?.dispose();
