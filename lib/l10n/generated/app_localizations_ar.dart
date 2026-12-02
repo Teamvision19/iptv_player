@@ -325,4 +325,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get recentGroups => 'الأخيرة';
+
+  @override
+  String loadingAhead(int loaded, int target) {
+    return 'جارٍ التحميل مسبقًا $loaded / $target ث';
+  }
 }

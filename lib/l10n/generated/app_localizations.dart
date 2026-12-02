@@ -691,6 +691,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recent'**
   String get recentGroups;
+
+  /// Under the spinner while playback waits after a stall until enough video is loaded ahead.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading ahead {loaded} / {target} s'**
+  String loadingAhead(int loaded, int target);
 }
 
 class _AppLocalizationsDelegate

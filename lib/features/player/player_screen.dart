@@ -435,16 +435,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                     // Opening / re-buffering spinner. Sits above the video so
                     // it also covers the black gap before the first frame.
                     if (state.loading && state.error == null)
-                      const Center(
-                        child: SizedBox(
-                          width: 56,
-                          height: 56,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 3,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
+                      Center(child: _LoadingIndicator(state: state)),
 
                     // Playback failed — say so instead of showing black.
                     if (state.error != null)
@@ -967,6 +958,53 @@ class _PlayerScreenState extends State<PlayerScreen>
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Spinner while opening or re-buffering. While holding after a stall it
+/// fills up and says how much is loaded, so the wait does not look frozen.
+class _LoadingIndicator extends StatelessWidget {
+  final PlayerUiState state;
+
+  const _LoadingIndicator({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final loaded = state.refillLoadedSec;
+    final target = state.refillTargetSec;
+    final holding = loaded != null && target > 0;
+    final spinner = SizedBox(
+      width: 56,
+      height: 56,
+      child: CircularProgressIndicator(
+        value: holding ? (loaded / target).clamp(0.0, 1.0) : null,
+        strokeWidth: 3,
+        color: Colors.white,
+        backgroundColor: holding ? Colors.white24 : null,
+      ),
+    );
+    if (!holding) return spinner;
+    final l10n = AppLocalizations.of(context)!;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        spinner,
+        const SizedBox(height: 16),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Text(
+              l10n.loadingAhead(loaded.clamp(0, target), target),
+              style: const TextStyle(color: Colors.white, fontSize: 18),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

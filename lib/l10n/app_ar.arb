@@ -98,5 +98,6 @@
   "timeLeft": "متبقٍ {time}",
   "durationHoursMinutes": "{hours} س {minutes} د",
   "durationMinutes": "{minutes} د",
-  "recentGroups": "الأخيرة"
+  "recentGroups": "الأخيرة",
+  "loadingAhead": "جارٍ التحميل مسبقًا {loaded} / {target} ث"
 }

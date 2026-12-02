@@ -327,4 +327,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recentGroups => 'Recent';
+
+  @override
+  String loadingAhead(int loaded, int target) {
+    return 'Loading ahead $loaded / $target s';
+  }
 }

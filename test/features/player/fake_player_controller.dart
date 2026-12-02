@@ -26,6 +26,9 @@ class FakePlayerController implements PlayerController {
   /// Emitted as [PlayerStatus.buffering] on every status tick.
   bool buffering = false;
 
+  /// Seconds loaded while holding after a stall; null when not holding.
+  Duration? refillLoaded;
+
   int initializeCount = 0;
 
   /// How many seeks reached the backend.
@@ -107,6 +110,8 @@ class FakePlayerController implements PlayerController {
           position: _position,
           duration: _duration,
           buffering: buffering,
+          refillLoaded: refillLoaded,
+          refillTarget: const Duration(seconds: 30),
         ),
       );
     }

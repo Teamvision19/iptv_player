@@ -15,15 +15,29 @@ class PlayerStatus extends Equatable {
   final Duration duration;
   final bool buffering;
 
+  /// While holding after a stall: how much is loaded ahead so far, out of
+  /// [refillTarget]. Null when not holding.
+  final Duration? refillLoaded;
+  final Duration refillTarget;
+
   const PlayerStatus({
     required this.isPlaying,
     required this.position,
     required this.duration,
     required this.buffering,
+    this.refillLoaded,
+    this.refillTarget = Duration.zero,
   });
 
   @override
-  List<Object?> get props => [isPlaying, position, duration, buffering];
+  List<Object?> get props => [
+    isPlaying,
+    position,
+    duration,
+    buffering,
+    refillLoaded,
+    refillTarget,
+  ];
 }
 
 /// Abstract interface that all player backends implement.
@@ -182,6 +196,7 @@ class VideoPlayerControllerAdapter implements PlayerController {
   bool _wantPlay = false;
   bool _refilling = false;
   DateTime? _refillSince;
+  int _refillLoggedAt = 0;
   Timer? _refillTimer;
 
   Duration _loadedAhead(VideoPlayerValue v) {
@@ -207,6 +222,7 @@ class VideoPlayerControllerAdapter implements PlayerController {
           v.position > const Duration(seconds: 3)) {
         _refilling = true;
         _refillSince = DateTime.now();
+        _refillLoggedAt = 0;
         appLog.info(
           'stall at ${v.position.inSeconds}s: holding for '
           '${refillAhead.inSeconds}s of buffer',
@@ -217,13 +233,22 @@ class VideoPlayerControllerAdapter implements PlayerController {
           // fvp refreshes buffered ranges only when asked for the position,
           // which video_player stops doing while paused.
           (_) {
-            if (_controller == c) c.position.then((_) => _checkRefill());
+            if (_controller != c) return;
+            c.position.then((_) {
+              _checkRefill();
+              _emit();
+            });
           },
         );
       }
       return;
     }
     final ahead = _loadedAhead(v);
+    final secs = DateTime.now().difference(_refillSince!).inSeconds;
+    if (secs >= _refillLoggedAt + 5) {
+      _refillLoggedAt = secs;
+      appLog.info('refill ${ahead.inSeconds}s loaded after ${secs}s');
+    }
     final atEnd =
         v.duration > Duration.zero &&
         v.position + ahead >= v.duration - const Duration(seconds: 1);
@@ -256,6 +281,8 @@ class VideoPlayerControllerAdapter implements PlayerController {
         position: _pendingStart ?? ctrl.value.position,
         duration: ctrl.value.duration,
         buffering: ctrl.value.isBuffering || _refilling,
+        refillLoaded: _refilling ? _loadedAhead(ctrl.value) : null,
+        refillTarget: refillAhead,
       ),
     );
   }

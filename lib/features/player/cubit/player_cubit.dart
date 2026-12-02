@@ -43,6 +43,11 @@ class PlayerUiState extends Equatable {
   /// spinner. Distinct from [isPlaying] false, which is a deliberate pause.
   final bool loading;
 
+  /// Seconds loaded ahead while holding after a stall, out of
+  /// [refillTargetSec]; null when not holding.
+  final int? refillLoadedSec;
+  final int refillTargetSec;
+
   /// Playback could not start. When set, the screen shows the reason and a
   /// retry instead of a black rectangle.
   final PlaybackFailure? error;
@@ -57,6 +62,8 @@ class PlayerUiState extends Equatable {
     this.muted = false,
     this.streamBadge,
     this.loading = true,
+    this.refillLoadedSec,
+    this.refillTargetSec = 0,
     this.error,
   });
 
@@ -77,6 +84,9 @@ class PlayerUiState extends Equatable {
     Object? streamBadge = _unset,
     bool? loading,
     // ignore: library_private_types_in_public_api
+    Object? refillLoadedSec = _unset,
+    int? refillTargetSec,
+    // ignore: library_private_types_in_public_api
     Object? error = _unset,
   }) => PlayerUiState(
     isPlaying: isPlaying ?? this.isPlaying,
@@ -90,6 +100,10 @@ class PlayerUiState extends Equatable {
         ? this.streamBadge
         : streamBadge as String?,
     loading: loading ?? this.loading,
+    refillLoadedSec: identical(refillLoadedSec, _unset)
+        ? this.refillLoadedSec
+        : refillLoadedSec as int?,
+    refillTargetSec: refillTargetSec ?? this.refillTargetSec,
     error: identical(error, _unset) ? this.error : error as PlaybackFailure?,
   );
 
@@ -104,6 +118,8 @@ class PlayerUiState extends Equatable {
     muted,
     streamBadge,
     loading,
+    refillLoadedSec,
+    refillTargetSec,
     error,
   ];
 }
@@ -302,6 +318,8 @@ class PlayerCubit extends Cubit<PlayerUiState> {
           // actually begun — opening a stream can take seconds on a TV, and a
           // deliberate pause later must not bring the spinner back.
           loading: s.buffering || !_started,
+          refillLoadedSec: s.refillLoaded?.inSeconds,
+          refillTargetSec: s.refillTarget.inSeconds,
           streamBadge: _streamBadge(),
         ),
       );

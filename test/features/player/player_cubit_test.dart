@@ -616,6 +616,25 @@ void main() {
         expect(cubit.state.loading, isFalse);
       });
 
+      test('holding after a stall reports how much is loaded', () async {
+        await cubit.start();
+        await Future<void>.delayed(Duration.zero);
+
+        controller.buffering = true;
+        controller.refillLoaded = const Duration(seconds: 12);
+        controller.emitStatusForTesting();
+        await Future<void>.delayed(Duration.zero);
+        expect(cubit.state.loading, isTrue);
+        expect(cubit.state.refillLoadedSec, 12);
+        expect(cubit.state.refillTargetSec, 30);
+
+        controller.buffering = false;
+        controller.refillLoaded = null;
+        controller.emitStatusForTesting();
+        await Future<void>.delayed(Duration.zero);
+        expect(cubit.state.refillLoadedSec, isNull);
+      });
+
       test('a deliberate pause does NOT bring the spinner back', () async {
         await cubit.start();
         await Future<void>.delayed(Duration.zero);

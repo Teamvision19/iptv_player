@@ -268,6 +268,31 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
+  testWidgets('holding after a stall shows how much is loaded', (tester) async {
+    final controller = FakePlayerController();
+    await tester.pumpWidget(_buildPlayer(controller: controller));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    controller.buffering = true;
+    controller.refillLoaded = const Duration(seconds: 12);
+    controller.emitStatusForTesting();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Loading ahead 12 / 30 s'), findsOneWidget);
+    final ring = tester.widget<CircularProgressIndicator>(
+      find.byType(CircularProgressIndicator),
+    );
+    expect(ring.value, closeTo(0.4, 0.001));
+
+    controller.buffering = false;
+    controller.refillLoaded = null;
+    controller.emitStatusForTesting();
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('Loading ahead'), findsNothing);
+  });
+
   testWidgets('failed playback shows the reason and a retry, not black', (
     tester,
   ) async {

@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Resuming no longer starts on a black screen.
 - Play picks the episode after the last one you watched; finished shows say Watch again.
 - Closing a video no longer freezes the TV.
+- On a slow connection, movies and episodes no longer freeze every few seconds:
+  after a stall they load 30 seconds ahead first, and show how far along that is.
 - M3U playlists import from the typed URL, with their groups.
 - **The remote no longer gets stuck in the player on the first or last episode.**
   With no previous (or next) button, pressing right or left from play/pause made
