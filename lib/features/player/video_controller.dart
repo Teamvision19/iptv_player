@@ -46,6 +46,20 @@ class PlayerStatus extends Equatable {
   ];
 }
 
+/// An audio or subtitle track the stream offers. [id] is its number among
+/// tracks of the same kind, as MDK counts them.
+class MediaTrack extends Equatable {
+  const MediaTrack({required this.id, required this.label});
+
+  final int id;
+
+  /// The track's title or language name; empty when the stream names neither.
+  final String label;
+
+  @override
+  List<Object?> get props => [id, label];
+}
+
 /// Abstract interface that all player backends implement.
 abstract class PlayerController {
   /// Prepares [url] for playback. When [startAt] is given, playback begins
@@ -78,6 +92,17 @@ abstract class PlayerController {
   /// Frees the native player and its decoder but keeps this controller usable:
   /// [initialize] opens a new one. Used when the app goes to the background.
   Future<void> release();
+
+  /// Tracks of the open stream; empty before [initialize].
+  List<MediaTrack> get audioTracks;
+  List<MediaTrack> get subtitleTracks;
+
+  /// The playing audio track, and the showing subtitle track (null: off).
+  int? get activeAudio;
+  int? get activeSubtitle;
+
+  void selectAudio(int id);
+  void selectSubtitle(int? id);
 
   Future<void> dispose();
 }
@@ -176,6 +201,8 @@ class VideoPlayerControllerAdapter implements PlayerController {
       }
     }
 
+    _readTracks(c);
+
     _controller!.addListener(_onControllerUpdate);
     _watchdog?.cancel();
     _watchdog = Timer.periodic(
@@ -183,6 +210,101 @@ class VideoPlayerControllerAdapter implements PlayerController {
       (_) => _checkStuck(),
     );
     _emit();
+  }
+
+  var _audioTracks = const <MediaTrack>[];
+  var _subtitleTracks = const <MediaTrack>[];
+  int? _activeAudio;
+  int? _activeSubtitle;
+
+  void _readTracks(VideoPlayerController c) {
+    final info = c.getMediaInfo();
+    List<MediaTrack> tracks(Iterable<Map<String, String>>? metadata) => [
+      for (final (i, m) in (metadata ?? const <Map<String, String>>[]).indexed)
+        MediaTrack(id: i, label: trackLabel(m)),
+    ];
+    _audioTracks = tracks(info?.audio?.map((t) => t.metadata));
+    _subtitleTracks = tracks(info?.subtitle?.map((t) => t.metadata));
+    _activeAudio =
+        c.getActiveAudioTracks()?.firstOrNull ??
+        (_audioTracks.isEmpty ? null : 0);
+    // Off until the player asks for one: MDK would otherwise pick track 0.
+    c.setSubtitleTracks(const []);
+    _activeSubtitle = null;
+    appLog.info(
+      'tracks: audio=${_audioTracks.map((t) => t.label).toList()} '
+      'subtitles=${_subtitleTracks.map((t) => t.label).toList()}',
+    );
+  }
+
+  /// A track's display name: its title, else its language, else empty.
+  static String trackLabel(Map<String, String> metadata) {
+    final title = metadata['title']?.trim() ?? '';
+    if (title.isNotEmpty) return title;
+    final lang = (metadata['language'] ?? metadata['lang'] ?? '').trim();
+    if (lang.isEmpty || lang == 'und') return '';
+    return _languageNames[lang.toLowerCase()] ?? lang.toUpperCase();
+  }
+
+  /// Common ISO 639 codes, named in their own language so no translation is
+  /// needed.
+  static const _languageNames = {
+    'en': 'English',
+    'eng': 'English',
+    'ar': 'العربية',
+    'ara': 'العربية',
+    'fr': 'Français',
+    'fre': 'Français',
+    'fra': 'Français',
+    'es': 'Español',
+    'spa': 'Español',
+    'de': 'Deutsch',
+    'ger': 'Deutsch',
+    'deu': 'Deutsch',
+    'it': 'Italiano',
+    'ita': 'Italiano',
+    'pt': 'Português',
+    'por': 'Português',
+    'tr': 'Türkçe',
+    'tur': 'Türkçe',
+    'ru': 'Русский',
+    'rus': 'Русский',
+    'hi': 'हिन्दी',
+    'hin': 'हिन्दी',
+    'ur': 'اردو',
+    'urd': 'اردو',
+    'fa': 'فارسی',
+    'per': 'فارسی',
+    'fas': 'فارسی',
+    'nl': 'Nederlands',
+    'dut': 'Nederlands',
+    'nld': 'Nederlands',
+  };
+
+  @override
+  List<MediaTrack> get audioTracks => _audioTracks;
+  @override
+  List<MediaTrack> get subtitleTracks => _subtitleTracks;
+  @override
+  int? get activeAudio => _activeAudio;
+  @override
+  int? get activeSubtitle => _activeSubtitle;
+
+  @override
+  void selectAudio(int id) {
+    // MDK reloads after a track switch; like a skip, that is not a stall.
+    _lastSeekAt = DateTime.now();
+    _controller?.setAudioTracks([id]);
+    _activeAudio = id;
+    appLog.info('audio track -> $id');
+  }
+
+  @override
+  void selectSubtitle(int? id) {
+    _lastSeekAt = DateTime.now();
+    _controller?.setSubtitleTracks(id == null ? const [] : [id]);
+    _activeSubtitle = id;
+    appLog.info('subtitle track -> ${id ?? 'off'}');
   }
 
   /// Picture frozen this long while playing, not buffering: the decoder

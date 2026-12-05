@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_ar.dart';
@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -164,12 +161,6 @@ abstract class AppLocalizations {
   /// **'Play'**
   String get play;
 
-  /// No description provided for @myList.
-  ///
-  /// In en, this message translates to:
-  /// **'My List'**
-  String get myList;
-
   /// No description provided for @noSynopsis.
   ///
   /// In en, this message translates to:
@@ -182,22 +173,10 @@ abstract class AppLocalizations {
   /// **'No episodes available for this series.'**
   String get noEpisodes;
 
-  /// No description provided for @addToMyList.
-  ///
-  /// In en, this message translates to:
-  /// **'Add to My List'**
-  String get addToMyList;
-
-  /// No description provided for @removeFromMyList.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove from My List'**
-  String get removeFromMyList;
-
   /// No description provided for @favoritesEmptyHint.
   ///
   /// In en, this message translates to:
-  /// **'Items you add to My List will appear here.'**
+  /// **'Movies and series you add to Favorites appear here.'**
   String get favoritesEmptyHint;
 
   /// No description provided for @moreInfo.
@@ -242,12 +221,6 @@ abstract class AppLocalizations {
   /// **'Reduce motion'**
   String get reduceMotion;
 
-  /// No description provided for @colorblindSafe.
-  ///
-  /// In en, this message translates to:
-  /// **'Colorblind-safe palette'**
-  String get colorblindSafe;
-
   /// No description provided for @highLegibilityFont.
   ///
   /// In en, this message translates to:
@@ -281,74 +254,8 @@ abstract class AppLocalizations {
   /// No description provided for @captionsLabel.
   ///
   /// In en, this message translates to:
-  /// **'Captions'**
+  /// **'Subtitles'**
   String get captionsLabel;
-
-  /// No description provided for @captionSize.
-  ///
-  /// In en, this message translates to:
-  /// **'Caption size'**
-  String get captionSize;
-
-  /// No description provided for @captionSizeSmall.
-  ///
-  /// In en, this message translates to:
-  /// **'Small'**
-  String get captionSizeSmall;
-
-  /// No description provided for @captionSizeMedium.
-  ///
-  /// In en, this message translates to:
-  /// **'Medium'**
-  String get captionSizeMedium;
-
-  /// No description provided for @captionBackground.
-  ///
-  /// In en, this message translates to:
-  /// **'Background'**
-  String get captionBackground;
-
-  /// No description provided for @bgNone.
-  ///
-  /// In en, this message translates to:
-  /// **'None'**
-  String get bgNone;
-
-  /// No description provided for @bgLight.
-  ///
-  /// In en, this message translates to:
-  /// **'Light'**
-  String get bgLight;
-
-  /// No description provided for @bgSolid.
-  ///
-  /// In en, this message translates to:
-  /// **'Solid'**
-  String get bgSolid;
-
-  /// No description provided for @captionColor.
-  ///
-  /// In en, this message translates to:
-  /// **'Color'**
-  String get captionColor;
-
-  /// No description provided for @colorWhite.
-  ///
-  /// In en, this message translates to:
-  /// **'White'**
-  String get colorWhite;
-
-  /// No description provided for @colorYellow.
-  ///
-  /// In en, this message translates to:
-  /// **'Yellow'**
-  String get colorYellow;
-
-  /// No description provided for @colorCyan.
-  ///
-  /// In en, this message translates to:
-  /// **'Cyan'**
-  String get colorCyan;
 
   /// No description provided for @complianceNote.
   ///
@@ -703,6 +610,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Loading ahead {loaded} / {target} s'**
   String loadingAhead(int loaded, int target);
+
+  /// No description provided for @mute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get mute;
+
+  /// No description provided for @unmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute'**
+  String get unmute;
+
+  /// No description provided for @subtitles.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtitles'**
+  String get subtitles;
+
+  /// No description provided for @subtitlesOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get subtitlesOff;
+
+  /// No description provided for @trackNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Track {number}'**
+  String trackNumber(int number);
+
+  /// No description provided for @subtitlesWhenAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Show subtitles when a video has them'**
+  String get subtitlesWhenAvailable;
+
+  /// No description provided for @continueWatching.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue Watching'**
+  String get continueWatching;
+
+  /// No description provided for @showPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Show password'**
+  String get showPassword;
+
+  /// No description provided for @hidePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide password'**
+  String get hidePassword;
+
+  /// No description provided for @liveBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'LIVE'**
+  String get liveBadge;
+
+  /// No description provided for @itemUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This is no longer available.'**
+  String get itemUnavailable;
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @removeFromContinueWatching.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from Continue Watching'**
+  String get removeFromContinueWatching;
+
+  /// No description provided for @playlistActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist options'**
+  String get playlistActions;
+
+  /// No description provided for @refreshNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh now'**
+  String get refreshNow;
+
+  /// No description provided for @deletePlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete playlist'**
+  String get deletePlaylist;
+
+  /// No description provided for @deletePlaylistTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}?'**
+  String deletePlaylistTitle(String name);
+
+  /// No description provided for @deletePlaylistBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its channels, movies, series, progress and favorites are removed from this device.'**
+  String get deletePlaylistBody;
+
+  /// No description provided for @updating.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating…'**
+  String get updating;
+
+  /// No description provided for @updateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update. Check the connection and try again.'**
+  String get updateFailed;
+
+  /// No description provided for @typeXtream.
+  ///
+  /// In en, this message translates to:
+  /// **'Xtream Codes'**
+  String get typeXtream;
+
+  /// No description provided for @typeM3u.
+  ///
+  /// In en, this message translates to:
+  /// **'M3U playlist'**
+  String get typeM3u;
+
+  /// No description provided for @typeUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaded file'**
+  String get typeUpload;
+
+  /// Movie Play button when partly watched, e.g. 'Resume · 38m left'.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume · {time}'**
+  String resumeWithTimeLeft(String time);
+
+  /// No description provided for @resume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get resume;
 }
 
 class _AppLocalizationsDelegate

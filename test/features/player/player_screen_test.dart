@@ -10,6 +10,7 @@ import 'package:iptv_player/core/theme/app_theme.dart';
 import 'package:iptv_player/data/models/models.dart';
 import 'package:iptv_player/data/repositories/fakes/fake_repositories.dart';
 import 'package:iptv_player/features/player/player_screen.dart';
+import 'package:iptv_player/features/player/video_controller.dart';
 import 'package:iptv_player/l10n/generated/app_localizations.dart';
 
 import '../../support/fake_hydrated_storage.dart';
@@ -489,5 +490,85 @@ void main() {
         LogicalKeyboardKey.arrowUp,
       ]);
     });
+  });
+
+  testWidgets('volume controls show on desktop only', (tester) async {
+    // flutter_test defaults to Android.
+    await tester.pumpWidget(_buildPlayer());
+    await tester.pump();
+    expect(find.byIcon(Icons.volume_up), findsNothing);
+    expect(find.byType(Slider), findsOneWidget, reason: 'seek bar only');
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    try {
+      await tester.pumpWidget(_buildPlayer());
+      await tester.pump();
+      expect(find.byIcon(Icons.volume_up), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  group('track buttons', () {
+    const tracks = [
+      MediaTrack(id: 0, label: 'English'),
+      MediaTrack(id: 1, label: 'Français'),
+    ];
+
+    testWidgets('hidden when the stream has no tracks to pick', (tester) async {
+      final c = FakePlayerController()
+        ..audioTracks = const [MediaTrack(id: 0, label: '')];
+      await tester.pumpWidget(_buildPlayer(controller: c));
+      await tester.pump();
+      expect(find.byIcon(Icons.closed_caption), findsNothing);
+      expect(find.byIcon(Icons.audiotrack), findsNothing);
+    });
+
+    testWidgets('subtitles: pick a track, the choice is kept', (tester) async {
+      final c = FakePlayerController()
+        ..audioTracks = tracks
+        ..subtitleTracks = tracks
+        ..activeAudio = 0;
+      await tester.pumpWidget(_buildPlayer(controller: c));
+      await tester.pump();
+
+      await tester.tap(find.byIcon(Icons.closed_caption));
+      await tester.pumpAndSettle();
+      expect(find.text('Off'), findsOneWidget);
+      await tester.tap(find.text('Français'));
+      await tester.pumpAndSettle();
+      expect(c.activeSubtitle, 1);
+      final a11y = tester
+          .element(find.byType(PlayerScreen))
+          .read<AccessibilityCubit>();
+      expect(a11y.state.captionsOn, isTrue);
+    });
+
+    testWidgets('audio: lists the languages and switches', (tester) async {
+      final c = FakePlayerController()
+        ..audioTracks = tracks
+        ..activeAudio = 0;
+      await tester.pumpWidget(_buildPlayer(controller: c));
+      await tester.pump();
+
+      await tester.tap(find.byIcon(Icons.audiotrack));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Français'));
+      await tester.pumpAndSettle();
+      expect(c.activeAudio, 1);
+    });
+  });
+
+  test('track names: title, else the language in its own words', () {
+    expect(
+      VideoPlayerControllerAdapter.trackLabel({'title': 'Director commentary'}),
+      'Director commentary',
+    );
+    expect(
+      VideoPlayerControllerAdapter.trackLabel({'language': 'ara'}),
+      'العربية',
+    );
+    expect(VideoPlayerControllerAdapter.trackLabel({'language': 'swe'}), 'SWE');
+    expect(VideoPlayerControllerAdapter.trackLabel({'language': 'und'}), '');
   });
 }

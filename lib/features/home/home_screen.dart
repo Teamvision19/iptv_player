@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/di/injection.dart';
 import '../../core/theme/app_sizes.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/confirm_dialog.dart';
 import '../../core/widgets/content_rail.dart';
 import '../../core/widgets/focusable_button.dart';
 import '../../core/widgets/poster_card.dart';
@@ -20,11 +21,16 @@ class HomeScreen extends StatelessWidget {
     required this.onOpenMovie,
     required this.onOpenSeries,
     required this.onAddPlaylist,
+    this.onPlayMovie,
   });
 
   final void Function(VodItem) onOpenMovie;
   final void Function(Series) onOpenSeries;
   final VoidCallback onAddPlaylist;
+
+  /// Plays a movie straight away (the banner's Play); falls back to opening
+  /// its details when not given.
+  final void Function(VodItem)? onPlayMovie;
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +42,7 @@ class HomeScreen extends StatelessWidget {
       )..load(),
       child: _HomeView(
         onOpenMovie: onOpenMovie,
+        onPlayMovie: onPlayMovie ?? onOpenMovie,
         onOpenSeries: onOpenSeries,
         onAddPlaylist: onAddPlaylist,
       ),
@@ -46,11 +53,13 @@ class HomeScreen extends StatelessWidget {
 class _HomeView extends StatelessWidget {
   const _HomeView({
     required this.onOpenMovie,
+    required this.onPlayMovie,
     required this.onOpenSeries,
     required this.onAddPlaylist,
   });
 
   final void Function(VodItem) onOpenMovie;
+  final void Function(VodItem) onPlayMovie;
   final void Function(Series) onOpenSeries;
   final VoidCallback onAddPlaylist;
 
@@ -100,6 +109,7 @@ class _HomeView extends StatelessWidget {
               child: _HeroBanner(
                 movies: state.movies,
                 onOpenMovie: onOpenMovie,
+                onPlayMovie: onPlayMovie,
               ),
             ),
             if (state.continueWatching.isNotEmpty)
@@ -137,17 +147,36 @@ class _HomeView extends StatelessWidget {
   }
 }
 
+/// The banner's movie: one with artwork, a different one each day. Always
+/// the provider's first title made the banner a fixture nobody looked at.
+@visibleForTesting
+VodItem featuredMovie(List<VodItem> movies, DateTime now) {
+  final withArt = movies.where((m) => m.posterUrl != null).toList();
+  final pool = withArt.isEmpty ? movies : withArt;
+  final day = DateTime.utc(
+    now.year,
+    now.month,
+    now.day,
+  ).difference(DateTime.utc(2000)).inDays;
+  return pool[day % pool.length];
+}
+
 class _HeroBanner extends StatelessWidget {
-  const _HeroBanner({required this.movies, required this.onOpenMovie});
+  const _HeroBanner({
+    required this.movies,
+    required this.onOpenMovie,
+    required this.onPlayMovie,
+  });
 
   final List<VodItem> movies;
   final void Function(VodItem) onOpenMovie;
+  final void Function(VodItem) onPlayMovie;
 
   @override
   Widget build(BuildContext context) {
     if (movies.isEmpty) return const SizedBox.shrink();
 
-    final featured = movies.first;
+    final featured = featuredMovie(movies, DateTime.now());
     final l10n = AppLocalizations.of(context)!;
     final p = context.palette;
     final textTheme = Theme.of(context).textTheme;
@@ -214,7 +243,7 @@ class _HeroBanner extends StatelessWidget {
                       FocusableButton(
                         autofocus: true,
                         semanticLabel: l10n.play,
-                        onPressed: () => onOpenMovie(featured),
+                        onPressed: () => onPlayMovie(featured),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 24,
@@ -337,88 +366,114 @@ class _ContinueWatchingRail extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<HomeCubit>();
 
-    final cards = items.map((progress) {
-      final progress0 = progress.durationSec > 0
-          ? progress.positionSec / progress.durationSec
-          : 0.0;
+    final cards = items
+        .map<Widget?>((progress) {
+          final progress0 = progress.durationSec > 0
+              ? progress.positionSec / progress.durationSec
+              : 0.0;
 
-      Widget card;
+          Widget card;
+          void remove() => _confirmRemove(context, cubit, progress.itemKey);
 
-      // Try to find the matching movie
-      final movie = movies.cast<VodItem?>().firstWhere(
-        (m) =>
-            m?.id == progress.itemKey || 'movie:${m?.id}' == progress.itemKey,
-        orElse: () => null,
-      );
-      if (movie != null) {
-        card = PosterCard(
-          title: movie.title,
-          subtitle: movie.year,
-          imageUrl: movie.posterUrl,
-          progress: progress0.clamp(0.0, 1.0),
-          remainingSec: progress.remainingSec,
-          onTap: () => onOpenMovie(movie),
-        );
-      } else {
-        // Resolve a series either from a direct series key, or from an episode
-        // key `episode:<playlistId>:series:<sid>:season:<n>:ep:<id>` — the
-        // series id is the segment before ':season:', and the season number
-        // sits between ':season:' and ':ep:'.
-        final (seriesId, seasonNumber) = resolveContinueWatchingSeriesRef(
-          progress.itemKey,
-        );
-        final show = seriesId == null
-            ? null
-            : series.cast<Series?>().firstWhere(
-                (s) => s?.id == seriesId,
-                orElse: () => null,
-              );
-        if (show != null) {
-          // Prefer "S{season} · E{number}" when the episode is cached locally,
-          // else fall back to the season, else the year.
-          final ep = progress.itemKey.startsWith('episode:')
-              ? episodesById[progress.itemKey.substring('episode:'.length)]
-              : null;
-          String? subtitle;
-          if (ep != null) {
-            subtitle = seasonNumber != null
-                ? 'S$seasonNumber · E${ep.number}'
-                : 'E${ep.number}';
-          } else if (seasonNumber != null) {
-            subtitle = 'Season $seasonNumber';
+          // Try to find the matching movie
+          final movie = movies.cast<VodItem?>().firstWhere(
+            (m) =>
+                m?.id == progress.itemKey ||
+                'movie:${m?.id}' == progress.itemKey,
+            orElse: () => null,
+          );
+          if (movie != null) {
+            card = PosterCard(
+              onLongPress: remove,
+              title: movie.title,
+              subtitle: movie.year,
+              imageUrl: movie.posterUrl,
+              progress: progress0.clamp(0.0, 1.0),
+              remainingSec: progress.remainingSec,
+              onTap: () => onOpenMovie(movie),
+            );
           } else {
-            subtitle = show.year;
+            // Resolve a series either from a direct series key, or from an episode
+            // key `episode:<playlistId>:series:<sid>:season:<n>:ep:<id>` — the
+            // series id is the segment before ':season:', and the season number
+            // sits between ':season:' and ':ep:'.
+            final (seriesId, seasonNumber) = resolveContinueWatchingSeriesRef(
+              progress.itemKey,
+            );
+            final show = seriesId == null
+                ? null
+                : series.cast<Series?>().firstWhere(
+                    (s) => s?.id == seriesId,
+                    orElse: () => null,
+                  );
+            if (show != null) {
+              // Prefer "S{season} · E{number}" when the episode is cached locally,
+              // else fall back to the season, else the year.
+              final ep = progress.itemKey.startsWith('episode:')
+                  ? episodesById[progress.itemKey.substring('episode:'.length)]
+                  : null;
+              String? subtitle;
+              if (ep != null) {
+                subtitle = seasonNumber != null
+                    ? 'S$seasonNumber · E${ep.number}'
+                    : 'E${ep.number}';
+              } else if (int.tryParse(seasonNumber ?? '') case final n?) {
+                subtitle = AppLocalizations.of(context)!.seasonNumber(n);
+              } else {
+                subtitle = show.year;
+              }
+              card = PosterCard(
+                onLongPress: remove,
+                title: show.title,
+                subtitle: subtitle,
+                imageUrl: show.posterUrl,
+                progress: progress0.clamp(0.0, 1.0),
+                remainingSec: progress.remainingSec,
+                onTap: () => onOpenSeries(show),
+              );
+            } else {
+              // Gone from the playlist: a card would show its internal key and
+              // open nothing.
+              return null;
+            }
           }
-          card = PosterCard(
-            title: show.title,
-            subtitle: subtitle,
-            imageUrl: show.posterUrl,
-            progress: progress0.clamp(0.0, 1.0),
-            remainingSec: progress.remainingSec,
-            onTap: () => onOpenSeries(show),
-          );
-        } else {
-          card = PosterCard(
-            title: progress.itemKey,
-            progress: progress0.clamp(0.0, 1.0),
-            remainingSec: progress.remainingSec,
-            onTap: () {},
-          );
-        }
-      }
 
-      return GestureDetector(
-        onLongPress: () => cubit.removeFromContinueWatching(progress.itemKey),
-        child: card,
-      );
-    }).toList();
+          return card;
+        })
+        .nonNulls
+        .toList();
+    if (cards.isEmpty) return const SizedBox.shrink();
 
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: ContentRail(title: 'Continue Watching', items: cards),
+      child: ContentRail(
+        title: AppLocalizations.of(context)!.continueWatching,
+        items: cards,
+      ),
     );
   }
 }
+
+/// Holding OK on a card (long press on touch) asks before removing it from
+/// Continue Watching: its saved position goes with it.
+Future<void> _confirmRemove(
+  BuildContext context,
+  HomeCubit cubit,
+  String itemKey,
+) async {
+  final l10n = AppLocalizations.of(context)!;
+  final remove = await showConfirmDialog(
+    context,
+    title: l10n.removeFromContinueWatching,
+    confirmLabel: l10n.removeFromContinueWatching,
+  );
+  if (remove) await cubit.removeFromContinueWatching(itemKey);
+}
+
+/// Cards per Movies/Series rail. The full list is one tab away; a rail of
+/// thousands is slow to build and nobody scrolls it on a remote.
+@visibleForTesting
+const kHomeRailLimit = 30;
 
 class _MoviesRail extends StatelessWidget {
   const _MoviesRail({
@@ -436,6 +491,7 @@ class _MoviesRail extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final cubit = context.read<HomeCubit>();
     final cards = movies
+        .take(kHomeRailLimit)
         .map(
           (m) => PosterCard(
             title: m.title,
@@ -471,6 +527,7 @@ class _SeriesRail extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final cubit = context.read<HomeCubit>();
     final cards = series
+        .take(kHomeRailLimit)
         .map(
           (s) => PosterCard(
             title: s.title,

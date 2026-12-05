@@ -227,9 +227,11 @@ class _ImportViewState extends State<_ImportView> {
             obscure: true,
             isLast: true,
             suffix: Semantics(
-              label: _passwordVisible ? 'Hide password' : 'Show password',
+              label: _passwordVisible ? l10n.hidePassword : l10n.showPassword,
               child: IconButton(
-                tooltip: _passwordVisible ? 'Hide password' : 'Show password',
+                tooltip: _passwordVisible
+                    ? l10n.hidePassword
+                    : l10n.showPassword,
                 icon: Icon(
                   _passwordVisible ? Icons.visibility_off : Icons.visibility,
                   color: p.dim,

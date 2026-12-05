@@ -87,7 +87,8 @@ removed; read `context.palette` in the widget that needs it.
 ## a11y/ — Accessibility
 
 `AccessibilitySettings` (freezed) holds: `textScale`, `reduceMotion`, `highContrast`,
-`colorblindSafe`, `hyperlegibleFont`, captions (on/size/bgOpacity/color). Persisted by
+`colorblindSafe` (unused, kept so saved settings load), `hyperlegibleFont`, captions (on;
+size/bgOpacity/color unused since MDK draws subtitles). Persisted by
 `AccessibilityCubit`. `FocusableButton` reads `reduceMotion` from the cubit itself — do not
 thread it through call sites.
 

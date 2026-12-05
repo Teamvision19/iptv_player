@@ -105,6 +105,21 @@ class FakePlayerController implements PlayerController {
   String? get streamBadge => null;
 
   @override
+  List<MediaTrack> audioTracks = const [];
+  @override
+  List<MediaTrack> subtitleTracks = const [];
+  @override
+  int? activeAudio;
+  @override
+  int? activeSubtitle;
+
+  @override
+  void selectAudio(int id) => activeAudio = id;
+
+  @override
+  void selectSubtitle(int? id) => activeSubtitle = id;
+
+  @override
   Future<void> dispose() async {
     await _statusCtrl.close();
   }

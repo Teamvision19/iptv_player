@@ -23,6 +23,10 @@ import '../theme/app_theme.dart';
 class FocusableButton extends StatefulWidget {
   final Widget child;
   final VoidCallback onPressed;
+
+  /// Long press on touch, or holding OK on a remote. When set, OK acts on
+  /// release instead of press, so a hold does not also open the item.
+  final VoidCallback? onLongPress;
   final String? semanticLabel;
   final bool autofocus;
 
@@ -34,6 +38,7 @@ class FocusableButton extends StatefulWidget {
     super.key,
     required this.child,
     required this.onPressed,
+    this.onLongPress,
     this.semanticLabel,
     this.autofocus = false,
     this.reduceMotion,
@@ -46,6 +51,43 @@ class FocusableButton extends StatefulWidget {
 
 class _FocusableButtonState extends State<FocusableButton> {
   bool _focused = false;
+
+  static final _activationKeys = {
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.space,
+    LogicalKeyboardKey.select,
+    LogicalKeyboardKey.gameButtonA,
+  };
+
+  /// How long OK must be held to count as a long press.
+  static const holdFor = Duration(milliseconds: 500);
+
+  DateTime? _downAt;
+  bool _held = false;
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    final onLongPress = widget.onLongPress;
+    if (onLongPress == null || !_activationKeys.contains(event.logicalKey)) {
+      return KeyEventResult.ignored;
+    }
+    switch (event) {
+      case KeyDownEvent():
+        _downAt = DateTime.now();
+        _held = false;
+      case KeyRepeatEvent():
+        final down = _downAt;
+        if (!_held &&
+            down != null &&
+            DateTime.now().difference(down) >= holdFor) {
+          _held = true;
+          onLongPress();
+        }
+      case KeyUpEvent():
+        if (_downAt != null && !_held) widget.onPressed();
+        _downAt = null;
+    }
+    return KeyEventResult.handled;
+  }
 
   /// The cubit is absent in widget tests that pump a single screen, so fall
   /// back to animating rather than failing to build.
@@ -65,47 +107,57 @@ class _FocusableButtonState extends State<FocusableButton> {
     return Semantics(
       button: true,
       label: widget.semanticLabel,
-      child: FocusableActionDetector(
-        focusNode: widget.focusNode,
-        autofocus: widget.autofocus,
-        onShowFocusHighlight: (f) {
-          if (_focused == f) return;
-          setState(() => _focused = f);
-        },
-        shortcuts: const {
-          SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-          SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
-          SingleActivator(LogicalKeyboardKey.select): ActivateIntent(),
-          SingleActivator(LogicalKeyboardKey.gameButtonA): ActivateIntent(),
-        },
-        actions: {
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) {
-              widget.onPressed();
-              return null;
-            },
-          ),
-        },
-        child: AnimatedScale(
-          scale: focusedScale,
-          duration: const Duration(milliseconds: 120),
-          curve: Curves.easeOutCubic,
-          child: GestureDetector(
-            onTap: widget.onPressed,
-            // foregroundDecoration paints the focus ring OVER the child. The
-            // 3 px inner padding keeps the ring in a gutter around the content
-            // instead of covering its edges (reserved even when unfocused so
-            // gaining focus never shifts layout).
-            child: Container(
-              padding: const EdgeInsets.all(3),
-              foregroundDecoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: _focused ? context.palette.fg : Colors.transparent,
-                  width: 3,
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: _onKey,
+        child: FocusableActionDetector(
+          focusNode: widget.focusNode,
+          autofocus: widget.autofocus,
+          onShowFocusHighlight: (f) {
+            if (_focused == f) return;
+            setState(() => _focused = f);
+          },
+          // With a long press, OK is handled by _onKey (act on release).
+          shortcuts: widget.onLongPress != null
+              ? const {}
+              : const {
+                  SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+                  SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+                  SingleActivator(LogicalKeyboardKey.select): ActivateIntent(),
+                  SingleActivator(LogicalKeyboardKey.gameButtonA):
+                      ActivateIntent(),
+                },
+          actions: {
+            ActivateIntent: CallbackAction<ActivateIntent>(
+              onInvoke: (_) {
+                widget.onPressed();
+                return null;
+              },
+            ),
+          },
+          child: AnimatedScale(
+            scale: focusedScale,
+            duration: const Duration(milliseconds: 120),
+            curve: Curves.easeOutCubic,
+            child: GestureDetector(
+              onTap: widget.onPressed,
+              onLongPress: widget.onLongPress,
+              // foregroundDecoration paints the focus ring OVER the child. The
+              // 3 px inner padding keeps the ring in a gutter around the content
+              // instead of covering its edges (reserved even when unfocused so
+              // gaining focus never shifts layout).
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                foregroundDecoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: _focused ? context.palette.fg : Colors.transparent,
+                    width: 3,
+                  ),
                 ),
+                child: widget.child,
               ),
-              child: widget.child,
             ),
           ),
         ),

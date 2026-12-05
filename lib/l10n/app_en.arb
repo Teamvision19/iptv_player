@@ -11,12 +11,9 @@
   "accessibility": "Accessibility",
   "playlists": "Playlists",
   "play": "Play",
-  "myList": "My List",
   "noSynopsis": "No synopsis available.",
   "noEpisodes": "No episodes available for this series.",
-  "addToMyList": "Add to My List",
-  "removeFromMyList": "Remove from My List",
-  "favoritesEmptyHint": "Items you add to My List will appear here.",
+  "favoritesEmptyHint": "Movies and series you add to Favorites appear here.",
   "moreInfo": "More Info",
   "back": "Back",
   "synopsis": "Synopsis",
@@ -24,24 +21,12 @@
   "language": "Language",
   "highContrast": "High contrast",
   "reduceMotion": "Reduce motion",
-  "colorblindSafe": "Colorblind-safe palette",
   "highLegibilityFont": "High-legibility font",
   "textSize": "Text size",
   "sizeDefault": "Default",
   "sizeLarge": "Large",
   "sizeLarger": "Larger",
-  "captionsLabel": "Captions",
-  "captionSize": "Caption size",
-  "captionSizeSmall": "Small",
-  "captionSizeMedium": "Medium",
-  "captionBackground": "Background",
-  "bgNone": "None",
-  "bgLight": "Light",
-  "bgSolid": "Solid",
-  "captionColor": "Color",
-  "colorWhite": "White",
-  "colorYellow": "Yellow",
-  "colorCyan": "Cyan",
+  "captionsLabel": "Subtitles",
   "complianceNote": "IPTV Player hosts no content. All channels and media come from playlists you provide.",
   "getStarted": "Get Started",
   "tagline": "Your playlists. Your content. Beautifully organized.",
@@ -179,5 +164,52 @@
         "type": "int"
       }
     }
-  }
+  },
+  "mute": "Mute",
+  "unmute": "Unmute",
+  "subtitles": "Subtitles",
+  "subtitlesOff": "Off",
+  "trackNumber": "Track {number}",
+  "@trackNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "subtitlesWhenAvailable": "Show subtitles when a video has them",
+  "continueWatching": "Continue Watching",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "liveBadge": "LIVE",
+  "itemUnavailable": "This is no longer available.",
+  "cancel": "Cancel",
+  "removeFromContinueWatching": "Remove from Continue Watching",
+  "playlistActions": "Playlist options",
+  "refreshNow": "Refresh now",
+  "deletePlaylist": "Delete playlist",
+  "deletePlaylistTitle": "Delete {name}?",
+  "@deletePlaylistTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deletePlaylistBody": "Its channels, movies, series, progress and favorites are removed from this device.",
+  "updating": "Updating…",
+  "updateFailed": "Couldn't update. Check the connection and try again.",
+  "typeXtream": "Xtream Codes",
+  "typeM3u": "M3U playlist",
+  "typeUpload": "Uploaded file",
+  "resumeWithTimeLeft": "Resume · {time}",
+  "@resumeWithTimeLeft": {
+    "description": "Movie Play button when partly watched, e.g. 'Resume · 38m left'.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "resume": "Resume"
 }

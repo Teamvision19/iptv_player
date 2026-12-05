@@ -43,22 +43,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get play => 'تشغيل';
 
   @override
-  String get myList => 'قائمتي';
-
-  @override
   String get noSynopsis => 'لا يوجد ملخص متاح.';
 
   @override
   String get noEpisodes => 'لا توجد حلقات متاحة لهذا المسلسل.';
 
   @override
-  String get addToMyList => 'أضف إلى قائمتي';
-
-  @override
-  String get removeFromMyList => 'إزالة من قائمتي';
-
-  @override
-  String get favoritesEmptyHint => 'العناصر التي تضيفها إلى قائمتي ستظهر هنا.';
+  String get favoritesEmptyHint =>
+      'الأفلام والمسلسلات التي تضيفها إلى المفضلة تظهر هنا.';
 
   @override
   String get moreInfo => 'المزيد';
@@ -82,9 +74,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get reduceMotion => 'تقليل الحركة';
 
   @override
-  String get colorblindSafe => 'ألوان مناسبة لعمى الألوان';
-
-  @override
   String get highLegibilityFont => 'خط سهل القراءة';
 
   @override
@@ -101,39 +90,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get captionsLabel => 'الترجمة';
-
-  @override
-  String get captionSize => 'حجم الترجمة';
-
-  @override
-  String get captionSizeSmall => 'صغير';
-
-  @override
-  String get captionSizeMedium => 'متوسط';
-
-  @override
-  String get captionBackground => 'الخلفية';
-
-  @override
-  String get bgNone => 'بلا';
-
-  @override
-  String get bgLight => 'خفيفة';
-
-  @override
-  String get bgSolid => 'صلبة';
-
-  @override
-  String get captionColor => 'اللون';
-
-  @override
-  String get colorWhite => 'أبيض';
-
-  @override
-  String get colorYellow => 'أصفر';
-
-  @override
-  String get colorCyan => 'سماوي';
 
   @override
   String get complianceNote =>
@@ -334,4 +290,86 @@ class AppLocalizationsAr extends AppLocalizations {
   String loadingAhead(int loaded, int target) {
     return 'جارٍ التحميل مسبقًا $loaded / $target ث';
   }
+
+  @override
+  String get mute => 'كتم الصوت';
+
+  @override
+  String get unmute => 'إلغاء كتم الصوت';
+
+  @override
+  String get subtitles => 'الترجمة';
+
+  @override
+  String get subtitlesOff => 'إيقاف';
+
+  @override
+  String trackNumber(int number) {
+    return 'المسار $number';
+  }
+
+  @override
+  String get subtitlesWhenAvailable => 'اعرض الترجمة عندما تتوفر للفيديو';
+
+  @override
+  String get continueWatching => 'متابعة المشاهدة';
+
+  @override
+  String get showPassword => 'إظهار كلمة المرور';
+
+  @override
+  String get hidePassword => 'إخفاء كلمة المرور';
+
+  @override
+  String get liveBadge => 'مباشر';
+
+  @override
+  String get itemUnavailable => 'لم يعد هذا متاحًا.';
+
+  @override
+  String get cancel => 'إلغاء';
+
+  @override
+  String get removeFromContinueWatching => 'إزالة من متابعة المشاهدة';
+
+  @override
+  String get playlistActions => 'خيارات قائمة التشغيل';
+
+  @override
+  String get refreshNow => 'تحديث الآن';
+
+  @override
+  String get deletePlaylist => 'حذف قائمة التشغيل';
+
+  @override
+  String deletePlaylistTitle(String name) {
+    return 'حذف $name؟';
+  }
+
+  @override
+  String get deletePlaylistBody =>
+      'ستُحذف قنواتها وأفلامها ومسلسلاتها وتقدّم المشاهدة والمفضلة من هذا الجهاز.';
+
+  @override
+  String get updating => 'جارٍ التحديث…';
+
+  @override
+  String get updateFailed => 'تعذّر التحديث. تحقّق من الاتصال وحاول مرة أخرى.';
+
+  @override
+  String get typeXtream => 'Xtream Codes';
+
+  @override
+  String get typeM3u => 'قائمة M3U';
+
+  @override
+  String get typeUpload => 'ملف مرفوع';
+
+  @override
+  String resumeWithTimeLeft(String time) {
+    return 'استئناف · $time';
+  }
+
+  @override
+  String get resume => 'استئناف';
 }

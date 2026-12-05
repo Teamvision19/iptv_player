@@ -12,8 +12,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Live TV, Movies and Series list your recent groups at the top.
 - The top bar shows the full name of the open category, which the side list
   cuts short.
+- Pick subtitles and the audio language in the player, when a video has them.
+  Subtitles start off; Settings has one switch to show them when available.
+- Each playlist has a ⋮ menu: Refresh now, or Delete playlist.
+- Hold OK on a Continue Watching card to remove it.
+- A half-watched movie's button says "Resume · 1h 45m left".
+- The Home banner features a different movie each day.
+
+### Changed
+- On Android the player has no on-screen volume; use the remote.
+- "My List" is now called Favorites, with a heart, like everywhere else.
+- On a TV, posters show a heart only for favorites.
+- Home shows up to 30 movies and 30 series; the full lists are in their tabs.
+
+### Removed
+- The "HD" badge on every stream, which did not reflect the real quality.
+- The colorblind-safe switch and caption style settings, which had no effect.
 
 ### Fixed
+- Play on the Home banner starts the movie instead of opening its details.
+- The Home banner title and the Synopsis heading use the app's font and size.
+- Continue Watching no longer lists items removed from the playlist.
+- Deleting a playlist also removes its channels, movies, series and progress.
+- In Arabic, labels that stayed in English are translated.
+- Movie and series titles no longer overflow their poster on a TV.
 - Sound no longer drops out on the TV.
 - Resuming no longer starts on a black screen.
 - Play picks the episode after the last one you watched; finished shows say Watch again.

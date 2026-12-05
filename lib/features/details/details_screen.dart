@@ -336,13 +336,13 @@ class _MetaChip extends StatelessWidget {
 // My-List (favorite) button — stateful, reads/writes via ContentRepository
 // ---------------------------------------------------------------------------
 
-class _MyListButton extends StatefulWidget {
+class _FavoriteButton extends StatefulWidget {
   final String itemKey;
   final String playlistId;
   final MediaKind kind;
   final String title;
 
-  const _MyListButton({
+  const _FavoriteButton({
     required this.itemKey,
     required this.playlistId,
     required this.kind,
@@ -350,10 +350,10 @@ class _MyListButton extends StatefulWidget {
   });
 
   @override
-  State<_MyListButton> createState() => _MyListButtonState();
+  State<_FavoriteButton> createState() => _FavoriteButtonState();
 }
 
-class _MyListButtonState extends State<_MyListButton> {
+class _FavoriteButtonState extends State<_FavoriteButton> {
   bool _inList = false;
   StreamSubscription<dynamic>? _favSub;
 
@@ -380,7 +380,7 @@ class _MyListButtonState extends State<_MyListButton> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return FocusableButton(
-      semanticLabel: _inList ? l10n.removeFromMyList : l10n.addToMyList,
+      semanticLabel: _inList ? l10n.removeFromFavorites : l10n.addToFavorites,
       onPressed: () => sl<ContentRepository>().toggleFavorite(
         widget.itemKey,
         widget.playlistId,
@@ -402,13 +402,13 @@ class _MyListButtonState extends State<_MyListButton> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              _inList ? Icons.check : Icons.add,
+              _inList ? Icons.favorite : Icons.favorite_border,
               color: _inList ? context.palette.accent : context.palette.fg,
               size: IconSize.sm,
             ),
             const SizedBox(width: 6),
             Text(
-              l10n.myList,
+              l10n.favorites,
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
                 color: _inList ? context.palette.accent : context.palette.fg,
               ),
@@ -625,6 +625,10 @@ class _MovieDetailBody extends StatelessWidget {
     return BlocBuilder<DetailsCubit, DetailsState>(
       builder: (ctx, state) {
         final info = state.info;
+        final progress = state.progressByKey['movie:${movie.id}'];
+        final resume =
+            progress != null && progress.isStarted && !progress.isWatched;
+        final left = progress?.remainingSec;
         return _DetailScaffold(
           posterUrl: movie.posterUrl,
           title: movie.title,
@@ -637,8 +641,16 @@ class _MovieDetailBody extends StatelessWidget {
               fallbackRating: movie.rating,
             ),
             actions: [
-              _PlayButton(autofocus: true, onPressed: () => onPlay(movie)),
-              _MyListButton(
+              _PlayButton(
+                autofocus: true,
+                onPressed: () => onPlay(movie),
+                label: !resume
+                    ? null
+                    : left == null
+                    ? l10n.resume
+                    : l10n.resumeWithTimeLeft(timeLeftLabel(l10n, left)),
+              ),
+              _FavoriteButton(
                 itemKey: 'movie:${movie.id}',
                 playlistId: movie.playlistId,
                 kind: MediaKind.movie,
@@ -730,7 +742,7 @@ class _SeriesDetailBody extends StatelessWidget {
                     );
                   },
                 ),
-              _MyListButton(
+              _FavoriteButton(
                 itemKey: 'episode:${series.id}',
                 playlistId: series.playlistId,
                 kind: MediaKind.episode,

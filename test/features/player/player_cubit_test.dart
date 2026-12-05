@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iptv_player/data/models/models.dart';
 import 'package:iptv_player/features/player/cubit/player_cubit.dart';
+import 'package:iptv_player/features/player/video_controller.dart';
 import 'package:iptv_player/data/repositories/fakes/fake_repositories.dart';
 
 import 'fake_player_controller.dart';
@@ -429,13 +430,65 @@ void main() {
       });
     });
 
-    test('toggleCaptions() flips captionsOn', () async {
-      await cubit.start();
-      expect(cubit.state.captionsOn, isFalse);
-      cubit.toggleCaptions();
-      expect(cubit.state.captionsOn, isTrue);
-      cubit.toggleCaptions();
-      expect(cubit.state.captionsOn, isFalse);
+    group('tracks', () {
+      const tracks = [
+        MediaTrack(id: 0, label: 'English'),
+        MediaTrack(id: 1, label: 'العربية'),
+      ];
+
+      PlayerCubit make({bool subtitlesByDefault = false}) => PlayerCubit(
+        controller,
+        playback,
+        itemKey: 'movie:m1',
+        url: 'http://x',
+        title: 'Dune',
+        kind: MediaKind.movie,
+        playlistId: 'p1',
+        subtitlesByDefault: subtitlesByDefault,
+      );
+
+      setUp(() {
+        controller.audioTracks = tracks;
+        controller.subtitleTracks = tracks;
+        controller.activeAudio = 0;
+      });
+
+      test('start lists the stream tracks, subtitles off', () async {
+        final c = make();
+        addTearDown(c.close);
+        await c.start();
+        expect(c.state.audioTracks, tracks);
+        expect(c.state.subtitleTracks, tracks);
+        expect(c.state.activeAudio, 0);
+        expect(c.state.activeSubtitle, isNull);
+      });
+
+      test('subtitles on by default picks the first track', () async {
+        final c = make(subtitlesByDefault: true);
+        addTearDown(c.close);
+        await c.start();
+        expect(c.state.activeSubtitle, 0);
+        expect(controller.activeSubtitle, 0);
+      });
+
+      test('picking tracks reaches the player and survives a reopen', () async {
+        final c = make();
+        addTearDown(c.close);
+        await c.start();
+        c.selectAudio(1);
+        c.selectSubtitle(1);
+        expect(controller.activeAudio, 1);
+        expect(controller.activeSubtitle, 1);
+
+        // The reopened stream starts on its defaults again.
+        controller.activeAudio = 0;
+        controller.activeSubtitle = null;
+        await c.suspendForBackground();
+        await c.resumeFromBackground();
+        expect(controller.activeAudio, 1);
+        expect(controller.activeSubtitle, 1);
+        expect(c.state.activeSubtitle, 1);
+      });
     });
 
     test('kind and playlistId are stored on the cubit', () {

@@ -126,6 +126,16 @@ GoRouter buildRouter() {
                 path: '/home',
                 builder: (context, state) => HomeScreen(
                   onOpenMovie: (m) => context.push('/details/movie', extra: m),
+                  onPlayMovie: (m) => context.push(
+                    '/player',
+                    extra: PlayerArgs(
+                      itemKey: 'movie:${m.id}',
+                      url: m.streamUrl,
+                      title: m.title,
+                      kind: MediaKind.movie,
+                      playlistId: m.playlistId,
+                    ),
+                  ),
                   onOpenSeries: (s) =>
                       context.push('/details/series', extra: s),
                   onAddPlaylist: () => context.push('/import'),
@@ -220,7 +230,9 @@ GoRouter buildRouter() {
           if (movie == null) {
             return Scaffold(
               appBar: AppBar(),
-              body: const Center(child: Text('Movie not found')),
+              body: Center(
+                child: Text(AppLocalizations.of(context)!.itemUnavailable),
+              ),
             );
           }
           return DetailsScreen.movie(
@@ -246,7 +258,9 @@ GoRouter buildRouter() {
           if (series == null) {
             return Scaffold(
               appBar: AppBar(),
-              body: const Center(child: Text('Series not found')),
+              body: Center(
+                child: Text(AppLocalizations.of(context)!.itemUnavailable),
+              ),
             );
           }
           return DetailsScreen.series(
@@ -287,7 +301,9 @@ GoRouter buildRouter() {
           if (a == null) {
             return Scaffold(
               appBar: AppBar(),
-              body: const Center(child: Text('Nothing to play')),
+              body: Center(
+                child: Text(AppLocalizations.of(context)!.itemUnavailable),
+              ),
             );
           }
           // Previous/Next move within the queue (episodes in a season, channels
