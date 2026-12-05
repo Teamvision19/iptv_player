@@ -206,11 +206,18 @@ class _WideLayoutState extends State<_WideLayout> {
       },
       builder: (ctx, state) {
         final displayed = state.filteredItems;
+        final selectedId = state.selectedCategoryId ?? '';
+        final selected = state.categories
+            .where((c) => c.id == selectedId)
+            .firstOrNull;
 
         return Scaffold(
           backgroundColor: p.bg,
           appBar: SectionAppBar(
             title: title,
+            location: selected == null
+                ? null
+                : _categoryLabel(AppLocalizations.of(context)!, selected),
             actions: [
               if (displayed.isNotEmpty)
                 FocusableButton(

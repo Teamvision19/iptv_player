@@ -96,11 +96,21 @@ class _LiveViewState extends State<_LiveView> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final isWide = MediaQuery.sizeOf(context).width >= _kWideBreakpoint;
+    // Narrow screens open a group on its own page, titled with its name.
+    final selectedGroup = !isWide
+        ? null
+        : context.select<LiveCubit, ChannelGroup?>((c) {
+            final s = c.state;
+            return s.groups.where((g) => g.id == s.selectedGroupId).firstOrNull;
+          });
 
     return Scaffold(
       backgroundColor: context.palette.bg,
       appBar: SectionAppBar(
         title: l10n.live,
+        location: selectedGroup == null
+            ? null
+            : _groupLabel(l10n, selectedGroup),
         actions: [
           BlocBuilder<LiveCubit, LiveState>(
             builder: (context, state) {

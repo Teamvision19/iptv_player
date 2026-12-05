@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Posters and episodes show the time left; finished ones are marked Watched.
 - Live TV, Movies and Series list your recent groups at the top.
+- The top bar shows the full name of the open category, which the side list
+  cuts short.
 
 ### Fixed
 - Sound no longer drops out on the TV.

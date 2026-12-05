@@ -60,7 +60,8 @@ wang-bin/fvp#374 investigation, kept for player diagnostics — it is the only d
   `entries` (id/label/count), `selectedId`, and `pinnedCount` (where the separator between
   "categories you use" and the provider's list goes). Owns `CategorySidebar.width`.
 - **`SectionAppBar`** — the header every main tab uses, so the title does not move
-  between tabs.
+  between tabs. `location` adds the open category after a chevron (wide
+  Movies/Series/Live): the 180 px sidebar truncates long provider names.
 - **`LoadingState` / `EmptyState`** (`status_views.dart`) — use these instead of inlining
   a `CircularProgressIndicator` or a centred `Text`; the inlined ones drifted (one screen
   span in stock Material purple).

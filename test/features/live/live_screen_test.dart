@@ -421,4 +421,24 @@ void main() {
       reason: 'a new group must start at its first row, not mid-list',
     );
   });
+
+  testWidgets('the top bar names the selected group (wide)', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    sl.unregister<ContentRepository>();
+    sl.registerLazySingleton<ContentRepository>(_ManyChannels.new);
+
+    await _pumpLive(tester, _buildTestApp());
+    Finder inBar(String text) =>
+        find.descendant(of: find.byType(AppBar), matching: find.text(text));
+    expect(inBar('All'), findsOneWidget);
+
+    await tester.tap(find.text('News').first);
+    await tester.pump();
+
+    expect(inBar('News'), findsOneWidget);
+    expect(inBar('Live TV'), findsOneWidget);
+  });
 }

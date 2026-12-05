@@ -232,4 +232,21 @@ void main() {
       reason: 'a new category must start at its first row, not mid-list',
     );
   });
+
+  testWidgets('the top bar names the selected category (wide)', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await _pumpAndIgnoreOverflow(tester, _buildTestApp(kind: GridKind.movies));
+    Finder inBar(String text) =>
+        find.descendant(of: find.byType(AppBar), matching: find.text(text));
+    expect(inBar('Action'), findsNothing);
+
+    await tester.tap(find.text('Action').first);
+    await tester.pumpAndSettle();
+
+    expect(inBar('Action'), findsOneWidget);
+  });
 }
