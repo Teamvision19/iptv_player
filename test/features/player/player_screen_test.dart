@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -266,6 +267,54 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('on Android, leaving the app frees the player; return reopens', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      final controller = FakePlayerController();
+      await tester.pumpWidget(_buildPlayer(controller: controller));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(controller.initializeCount, 1);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(controller.releaseCount, 1);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(controller.initializeCount, 2);
+      expect(controller.isPlaying, isTrue);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('a stuck decoder says so instead of staying black', (
+    tester,
+  ) async {
+    final controller = FakePlayerController();
+    await tester.pumpWidget(_buildPlayer(controller: controller));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    controller.stuck = true;
+    controller.emitStatusForTesting();
+    await tester.pump();
+    await tester.pump();
+    expect(
+      find.textContaining("video decoder stopped responding"),
+      findsOneWidget,
+    );
+    expect(find.text('Retry'), findsOneWidget);
   });
 
   testWidgets('holding after a stall shows how much is loaded', (tester) async {

@@ -591,6 +591,55 @@ void main() {
       // Calling the poll after close must not throw even though isClosed==true
       expect(() => cubit.pollBitrateBadgeForTesting(), returnsNormally);
     });
+    group('background', () {
+      test('releases the player and saves the position', () async {
+        await cubit.start();
+        await controller.seek(const Duration(minutes: 5));
+        await cubit.suspendForBackground();
+
+        expect(controller.releaseCount, 1);
+        final saved = await playback.progressFor('movie:m1');
+        expect(saved?.positionSec, 300);
+      });
+
+      test('coming back reopens at the saved position and plays', () async {
+        await cubit.start();
+        await controller.seek(const Duration(minutes: 5));
+        await cubit.suspendForBackground();
+        await cubit.resumeFromBackground();
+        await Future<void>.delayed(Duration.zero);
+
+        expect(controller.initializeCount, 2);
+        expect(controller.position, const Duration(minutes: 5));
+        expect(cubit.state.isPlaying, isTrue);
+      });
+
+      test('a paused video stays paused when coming back', () async {
+        await cubit.start();
+        await controller.seek(const Duration(minutes: 5));
+        await cubit.togglePlayPause();
+        expect(cubit.state.isPlaying, isFalse);
+
+        await cubit.suspendForBackground();
+        await cubit.resumeFromBackground();
+        await Future<void>.delayed(Duration.zero);
+        expect(controller.isPlaying, isFalse);
+      });
+
+      test('resume without a suspend does nothing', () async {
+        await cubit.start();
+        await cubit.resumeFromBackground();
+        expect(controller.initializeCount, 1);
+      });
+
+      test('a second suspend does not release twice', () async {
+        await cubit.start();
+        await cubit.suspendForBackground();
+        await cubit.suspendForBackground();
+        expect(controller.releaseCount, 1);
+      });
+    });
+
     group('loading and failures', () {
       test('start() clears loading once playback produces motion', () async {
         expect(cubit.state.loading, isTrue, reason: 'spinner before start');
@@ -680,6 +729,23 @@ void main() {
         await Future<void>.delayed(Duration.zero);
         expect(cubit.state.error, isNull);
         expect(cubit.state.isPlaying, isTrue);
+        expect(controller.initializeCount, 2);
+      });
+
+      test('a frozen picture shows the stuck failure; retry reopens', () async {
+        await cubit.start();
+        await Future<void>.delayed(Duration.zero);
+
+        controller.stuck = true;
+        controller.emitStatusForTesting();
+        await Future<void>.delayed(Duration.zero);
+        expect(cubit.state.error, PlaybackFailure.stuck);
+        expect(cubit.state.loading, isFalse);
+
+        controller.stuck = false;
+        await cubit.retry();
+        await Future<void>.delayed(Duration.zero);
+        expect(cubit.state.error, isNull);
         expect(controller.initializeCount, 2);
       });
 

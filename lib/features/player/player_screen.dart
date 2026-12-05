@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:video_player/video_player.dart';
@@ -61,6 +62,7 @@ class _PlayerError extends StatelessWidget {
         PlaybackFailure.unavailable => l10n.playbackFailedUnavailable,
         PlaybackFailure.refused => l10n.playbackFailedRefused,
         PlaybackFailure.timeout => l10n.playbackFailedTimeout,
+        PlaybackFailure.stuck => l10n.playbackFailedStuck,
         PlaybackFailure.unknown => l10n.playbackFailedUnknown,
       };
 
@@ -197,12 +199,20 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // On TV, leaving the app (Home/recents) backgrounds it without a clean
-    // dispose; checkpoint the position now so resume works after a kill.
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.hidden) {
-      _cubit?.saveProgressNow();
+    final android = defaultTargetPlatform == TargetPlatform.android;
+    switch (state) {
+      case AppLifecycleState.hidden || AppLifecycleState.paused when android:
+        // Home or TV standby: free the decoder, see suspendForBackground.
+        _cubit?.suspendForBackground();
+      case AppLifecycleState.resumed when android:
+        _cubit?.resumeFromBackground();
+      case AppLifecycleState.paused ||
+          AppLifecycleState.inactive ||
+          AppLifecycleState.hidden:
+        // Backgrounding may end in a kill without a clean dispose.
+        _cubit?.saveProgressNow();
+      default:
+        break;
     }
   }
 

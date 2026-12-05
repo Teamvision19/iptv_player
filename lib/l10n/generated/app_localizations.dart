@@ -470,6 +470,12 @@ abstract class AppLocalizations {
   /// **'This stream could not be played.'**
   String get playbackFailedUnknown;
 
+  /// No description provided for @playbackFailedStuck.
+  ///
+  /// In en, this message translates to:
+  /// **'The TV\'s video decoder stopped responding. Try again; if the picture stays black, restart the app.'**
+  String get playbackFailedStuck;
+
   /// No description provided for @cast.
   ///
   /// In en, this message translates to:

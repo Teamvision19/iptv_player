@@ -24,6 +24,10 @@ enum PlaybackFailure {
   /// No answer in time.
   timeout,
 
+  /// Playback started, then the picture froze: the TV's video decoder
+  /// stopped answering.
+  stuck,
+
   /// Anything else — the backend failed for a reason we cannot classify.
   unknown,
 }
@@ -239,19 +243,64 @@ class PlayerCubit extends Cubit<PlayerUiState> {
   /// torn down first; otherwise every retry would add another.
   Future<void> retry() async {
     if (isClosed || state.error == null) return;
-    await _statusSub?.cancel();
-    _statusSub = null;
-    _bitrateTimer?.cancel();
-    _bitrateTimer = null;
-    _progressTimer?.cancel();
-    _progressTimer = null;
+    await _endSession();
     _started = false;
     emit(state.copyWith(loading: true, error: null, showControls: true));
     await start();
   }
 
+  Future<void> _endSession() async {
+    _bitrateTimer?.cancel();
+    _bitrateTimer = null;
+    _progressTimer?.cancel();
+    _progressTimer = null;
+    final sub = _statusSub;
+    _statusSub = null;
+    await sub?.cancel();
+  }
+
+  /// Bumped when the app goes to the background, so a [start] still opening
+  /// the stream stops instead of playing on a released player.
+  int _session = 0;
+  bool _suspended = false;
+  bool _resumePlaying = true;
+
+  /// Frees the player when the app leaves the screen (Home, TV standby).
+  ///
+  /// A decoder left open while Android freezes the app and the TV deep-sleeps
+  /// jams, can never be freed, and blacks out every video after it (TV
+  /// 2026-12-04). [resumeFromBackground] opens the stream again.
+  Future<void> suspendForBackground() async {
+    if (isClosed || _suspended) return;
+    _suspended = true;
+    _session++;
+    _resumePlaying = state.isPlaying || !_started;
+    _seekTimer?.cancel();
+    _seekTarget = null;
+    await _saveProgress();
+    appLog.info('app in background: releasing player for $itemKey');
+    await _controller.release();
+    await _endSession();
+  }
+
+  /// Reopens the stream after [suspendForBackground]: VOD at the saved
+  /// position, live at the live edge. Stays paused if it was paused.
+  Future<void> resumeFromBackground() async {
+    if (isClosed || !_suspended) return;
+    _suspended = false;
+    _started = false;
+    emit(state.copyWith(loading: true, error: null, showControls: true));
+    appLog.info('app back: reopening $itemKey');
+    final session = _session;
+    await start();
+    if (!_resumePlaying && session == _session && !isClosed) {
+      await _controller.pause();
+    }
+  }
+
   /// Initializes the player (resuming from saved progress) and starts.
   Future<void> start() async {
+    final session = _session;
     // An empty URL means a screen built the route without one (favorites did
     // this for movies). The backend answers with "invalid or unsupported
     // media", which reads like a dead stream — name it for what it is.
@@ -280,10 +329,13 @@ class PlayerCubit extends Cubit<PlayerUiState> {
       'controller=${_controller.runtimeType} url=${scrubUrl(url)}',
     );
 
+    if (session != _session || isClosed) return;
     try {
       await _controller.initialize(url, startAt: startAt);
+      if (session != _session || isClosed) return;
       await _controller.play();
     } catch (e, st) {
+      if (session != _session) return;
       // Surfaced on screen rather than rethrown: an unhandled error here left
       // the player showing a black rectangle with no explanation.
       appLog.handle(e, st, 'player start failed for $itemKey');
@@ -305,8 +357,15 @@ class PlayerCubit extends Cubit<PlayerUiState> {
     // player setup never blocks on the platform channel.
     unawaited(WakelockPlus.enable().catchError((_) {}));
 
+    if (session != _session || isClosed) return;
     _statusSub = _controller.status.listen((s) {
       if (isClosed) return;
+      if (s.stuck) {
+        if (state.error == null) {
+          emit(state.copyWith(loading: false, error: PlaybackFailure.stuck));
+        }
+        return;
+      }
       if (s.isPlaying || s.position > Duration.zero) _started = true;
       final wasPlaying = state.isPlaying;
       emit(

@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Resuming no longer starts on a black screen.
 - Play picks the episode after the last one you watched; finished shows say Watch again.
 - Closing a video no longer freezes the TV.
+- **Videos no longer turn black after the TV wakes from standby.** A video left
+  open when the TV went to sleep could jam the TV's video decoder, and every
+  video after it stayed black while the TV slowed down. The player now stops
+  when you leave the app or the TV sleeps, and picks up where you were when you
+  come back. If the picture does freeze, the player says so and offers Retry.
 - On a slow connection, movies and episodes no longer freeze every few seconds:
   after a stall they load 30 seconds ahead first, and show how far along that is.
 - M3U playlists import from the typed URL, with their groups.

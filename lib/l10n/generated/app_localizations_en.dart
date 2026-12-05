@@ -200,6 +200,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackFailedUnknown => 'This stream could not be played.';
 
   @override
+  String get playbackFailedStuck =>
+      'The TV\'s video decoder stopped responding. Try again; if the picture stays black, restart the app.';
+
+  @override
   String get cast => 'Cast';
 
   @override

@@ -62,6 +62,7 @@
   "playbackFailedRefused": "The provider refused this stream. Your subscription may not cover it, or too many devices are connected.",
   "playbackFailedTimeout": "The stream did not respond in time.",
   "playbackFailedUnknown": "This stream could not be played.",
+  "playbackFailedStuck": "The TV's video decoder stopped responding. Try again; if the picture stays black, restart the app.",
   "cast": "Cast",
   "director": "Director",
   "genre": "Genre",

@@ -20,6 +20,10 @@ class PlayerStatus extends Equatable {
   final Duration? refillLoaded;
   final Duration refillTarget;
 
+  /// The picture stopped while it should be playing: the hardware decoder
+  /// stopped answering and only a fresh player can recover.
+  final bool stuck;
+
   const PlayerStatus({
     required this.isPlaying,
     required this.position,
@@ -27,6 +31,7 @@ class PlayerStatus extends Equatable {
     required this.buffering,
     this.refillLoaded,
     this.refillTarget = Duration.zero,
+    this.stuck = false,
   });
 
   @override
@@ -37,6 +42,7 @@ class PlayerStatus extends Equatable {
     buffering,
     refillLoaded,
     refillTarget,
+    stuck,
   ];
 }
 
@@ -68,6 +74,10 @@ abstract class PlayerController {
   /// Returns null when unavailable (before init, or when fvp returns 0/throws).
   /// When playing, fvp updates this to the current network bitrate.
   int? get currentBitRate;
+
+  /// Frees the native player and its decoder but keeps this controller usable:
+  /// [initialize] opens a new one. Used when the app goes to the background.
+  Future<void> release();
 
   Future<void> dispose();
 }
@@ -136,24 +146,23 @@ class VideoPlayerControllerAdapter implements PlayerController {
 
     // Re-entrant: PlayerCubit.retry() calls initialize again on the same
     // adapter, so drop whatever the failed attempt left behind.
-    if (_controller != null) {
-      _endRefill();
-      final old = _controller;
-      _controller = null;
-      _initialized = false;
-      old!.removeListener(_onControllerUpdate);
-      unawaited(old.dispose());
-    }
+    _dropNative('reopen');
+    _stuck = false;
+    _frozenSince = null;
+    _lastPosition = Duration.zero;
 
     // SurfaceView platform view on Android: its own display layer, which MDK
     // renders into through GL. Texture path on desktop.
-    _controller = VideoPlayerController.networkUrl(
+    final c = VideoPlayerController.networkUrl(
       Uri.parse(url),
       viewType: Platform.isAndroid
           ? VideoViewType.platformView
           : VideoViewType.textureView,
     );
-    await _controller!.initialize();
+    _controller = c;
+    await c.initialize();
+    // Released while opening (app sent to the background): already disposed.
+    if (_controller != c) return;
     _initialized = true;
     _pendingStart = null;
     _endRefill();
@@ -168,7 +177,105 @@ class VideoPlayerControllerAdapter implements PlayerController {
     }
 
     _controller!.addListener(_onControllerUpdate);
+    _watchdog?.cancel();
+    _watchdog = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => _checkStuck(),
+    );
     _emit();
+  }
+
+  /// Picture frozen this long while playing, not buffering: the decoder
+  /// stopped answering (TV 2026-12-04: after deep standby, 4 jammed decoders,
+  /// black video). Waiting longer never brought one back.
+  static const stuckAfter = Duration(seconds: 12);
+
+  /// Frozen this long with data loaded ahead counts too, even if MDK reports
+  /// buffering: a jammed decoder can look like a stall that never ends.
+  static const stuckWithDataAfter = Duration(seconds: 60);
+
+  Timer? _watchdog;
+  Duration _lastPosition = Duration.zero;
+  DateTime? _frozenSince;
+  bool _stuck = false;
+
+  void _checkStuck() {
+    final c = _controller;
+    if (c == null || _stuck) return;
+    final v = c.value;
+    final moved = v.position != _lastPosition;
+    _lastPosition = v.position;
+    if (!_wantPlay || moved) {
+      _frozenSince = null;
+      return;
+    }
+    final since = _frozenSince ??= DateTime.now();
+    final frozen = DateTime.now().difference(since);
+    final playing = v.isPlaying && !v.isBuffering && !_refilling;
+    if ((playing && frozen >= stuckAfter) ||
+        (!_refilling &&
+            frozen >= stuckWithDataAfter &&
+            _loadedAhead(v) >= const Duration(seconds: 10))) {
+      _stuck = true;
+      appLog.error(
+        'picture stuck at ${v.position.inSeconds}s for ${frozen.inSeconds}s '
+        '(buffering=${v.isBuffering}, ahead=${_loadedAhead(v).inSeconds}s): '
+        'decoder not responding',
+      );
+      _emit();
+    }
+  }
+
+  /// Native players whose release never finished (fvp#412): each one keeps a
+  /// hardware decoder and its video memory until the app process dies.
+  static int leakedPlayers = 0;
+
+  /// Detaches the current native player and frees it in the background,
+  /// logging how long the native release took, or that it never finished.
+  Future<void> _dropNative(String why) {
+    _endRefill();
+    _watchdog?.cancel();
+    _watchdog = null;
+    final old = _controller;
+    _controller = null;
+    _initialized = false;
+    if (old == null) return Future.value();
+    old.removeListener(_onControllerUpdate);
+    final watch = Stopwatch()..start();
+    var done = false;
+    var leaked = false;
+    final alarm = Timer(const Duration(seconds: 5), () {
+      if (done) return;
+      leaked = true;
+      leakedPlayers++;
+      appLog.error(
+        'player release ($why) not finished after 5 s: decoder leaked, '
+        '$leakedPlayers so far',
+      );
+    });
+    return old.dispose().then(
+      (_) {
+        done = true;
+        alarm.cancel();
+        if (leaked) leakedPlayers--;
+        appLog.info(
+          'player released ($why) in ${watch.elapsedMilliseconds} ms',
+        );
+      },
+      onError: (Object e, StackTrace st) {
+        done = true;
+        alarm.cancel();
+        appLog.handle(e, st, 'player release ($why) failed');
+      },
+    );
+  }
+
+  @override
+  Future<void> release() async {
+    _wantPlay = false;
+    _pendingStart = null;
+    _frozenSince = null;
+    unawaited(_dropNative('background'));
   }
 
   void _onControllerUpdate() {
@@ -283,6 +390,7 @@ class VideoPlayerControllerAdapter implements PlayerController {
         buffering: ctrl.value.isBuffering || _refilling,
         refillLoaded: _refilling ? _loadedAhead(ctrl.value) : null,
         refillTarget: refillAhead,
+        stuck: _stuck,
       ),
     );
   }
@@ -394,11 +502,7 @@ class VideoPlayerControllerAdapter implements PlayerController {
 
   @override
   Future<void> dispose() async {
-    _endRefill();
-    _controller?.removeListener(_onControllerUpdate);
     await _statusCtrl.close();
-    await _controller?.dispose();
-    _controller = null;
-    _initialized = false;
+    await _dropNative('close');
   }
 }

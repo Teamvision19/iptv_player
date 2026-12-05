@@ -30,6 +30,17 @@ class FakePlayerController implements PlayerController {
   Duration? refillLoaded;
 
   int initializeCount = 0;
+  int releaseCount = 0;
+
+  /// Emitted as [PlayerStatus.stuck] on every status tick.
+  bool stuck = false;
+
+  @override
+  Future<void> release() async {
+    releaseCount++;
+    _initialized = false;
+    _playing = false;
+  }
 
   /// How many seeks reached the backend.
   int seekCount = 0;
@@ -111,6 +122,7 @@ class FakePlayerController implements PlayerController {
           duration: _duration,
           buffering: buffering,
           refillLoaded: refillLoaded,
+          stuck: stuck,
           refillTarget: const Duration(seconds: 30),
         ),
       );

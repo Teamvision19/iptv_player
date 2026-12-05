@@ -74,8 +74,20 @@ a localized message with Retry — `start()` never throws.
 
 **VOD progress saving — GOTCHA on TV:**
 Saved every 10 s via `_tickSaveProgress()` AND immediately when the app is
-backgrounded via `saveProgressNow()` (called by `player_screen.dart`'s
-`WidgetsBindingObserver` on `paused`/`inactive`/`hidden`). Also saved in `close()`.
+backgrounded (`player_screen.dart`'s `WidgetsBindingObserver`). Also saved in `close()`.
+
+**Background = release (Android):** on `hidden`/`paused` the screen calls
+`suspendForBackground()`: save progress, `PlayerController.release()` (frees the
+native player and decoder), and `resumeFromBackground()` on `resumed` reopens at
+the saved position (live: live edge), paused if it was paused. A decoder left
+open while Android freezes the app and the TV deep-sleeps jams, can never be
+freed (fvp#412) and blacks out every later video (TV logs 2026-12-04). A
+`_session` counter stops a `start()` that was still opening.
+**Leak + stuck detection (adapter):** every native release is timed
+(`player released (why) in N ms`); one still running after 5 s logs
+`decoder leaked` and bumps `leakedPlayers`. A 2 s watchdog flags `stuck` when
+the position is frozen 12 s while playing, or 60 s with ≥ 10 s loaded (not
+during the refill hold); the cubit shows `PlaybackFailure.stuck` with Retry.
 **Do not rely on `close()` alone** — TV apps are killed without a clean dispose.
 Guard: `_saveProgress` skips when `position <= Duration.zero` (covers the periodic
 tick, backgrounding, AND close) to avoid clobbering an existing resume point when
@@ -98,7 +110,8 @@ Priority: bitrate (Mbps/Kbps) > resolution string > null (badge hidden).
   itself fills its constraints, and the parent Stack is `StackFit.expand`, so
   without it the picture is stretched to the panel shape. It rebuilds on
   controller value changes (live streams switch resolution mid-play).
-- `WidgetsBindingObserver.didChangeAppLifecycleState` → calls `saveProgressNow()`.
+- `WidgetsBindingObserver.didChangeAppLifecycleState` → Android: suspend on
+  `hidden`/`paused`, resume on `resumed`; elsewhere `saveProgressNow()`.
 - `HardwareKeyboard.instance.addHandler` — any key reveals controls / resets the
   idle timer. It also owns the first left/right press while no control has
   focus: that seeks ±10s and moves focus onto the scrubber, so the highlight

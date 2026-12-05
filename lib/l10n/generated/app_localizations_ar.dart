@@ -199,6 +199,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get playbackFailedUnknown => 'تعذّر تشغيل هذا البث.';
 
   @override
+  String get playbackFailedStuck =>
+      'توقّف مفكّك الفيديو في التلفاز عن الاستجابة. حاول مرة أخرى، وإن بقيت الصورة سوداء فأعد تشغيل التطبيق.';
+
+  @override
   String get cast => 'طاقم التمثيل';
 
   @override
