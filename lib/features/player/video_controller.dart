@@ -326,7 +326,11 @@ class VideoPlayerControllerAdapter implements PlayerController {
           DateTime.now().difference(_lastSeekAt) > _seekGrace &&
           v.isPlaying &&
           v.isBuffering &&
-          v.position > const Duration(seconds: 3)) {
+          v.position > const Duration(seconds: 3) &&
+          // MDK can report buffering with plenty loaded (switching a track
+          // does): holding then ended at once and restarted, in a loop
+          // that hung the player.
+          _loadedAhead(v) < refillAhead) {
         _refilling = true;
         _refillSince = DateTime.now();
         _refillLoggedAt = 0;
