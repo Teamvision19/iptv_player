@@ -3,9 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:iptv_player/core/di/injection.dart';
 import 'package:iptv_player/core/theme/app_palette.dart';
 import 'package:iptv_player/core/theme/app_theme.dart';
+import 'package:iptv_player/core/widgets/content_rail.dart';
 import 'package:iptv_player/core/widgets/focusable_button.dart';
 import 'package:iptv_player/core/widgets/poster_card.dart';
 import 'package:iptv_player/data/models/models.dart';
+import 'package:iptv_player/data/repositories/fakes/fake_repositories.dart';
 import 'package:iptv_player/data/repositories/repositories.dart';
 import 'package:iptv_player/features/home/home_screen.dart';
 import 'package:iptv_player/l10n/generated/app_localizations.dart';
@@ -194,4 +196,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(cwCard, findsNothing);
   });
+
+  testWidgets('Movies rail stops at kHomeRailLimit cards', (tester) async {
+    sl.unregister<ContentRepository>();
+    sl.registerSingleton<ContentRepository>(_ManyMovies());
+
+    await _pumpAndIgnoreOverflow(tester, _buildTestApp());
+
+    final rail = tester.widget<ContentRail>(
+      find.widgetWithText(ContentRail, 'Movies'),
+    );
+    expect(rail.items, hasLength(kHomeRailLimit));
+  });
+}
+
+class _ManyMovies extends FakeContentRepository {
+  @override
+  Stream<List<VodItem>> movies(String playlistId) => Stream.value([
+    for (var i = 0; i < 100; i++)
+      VodItem(
+        id: 'm$i',
+        playlistId: playlistId,
+        title: 'Movie $i',
+        streamUrl: 'http://x/$i',
+      ),
+  ]);
 }

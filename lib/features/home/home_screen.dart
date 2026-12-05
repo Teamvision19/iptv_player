@@ -503,6 +503,11 @@ Future<void> _confirmRemove(
   if (remove ?? false) await cubit.removeFromContinueWatching(itemKey);
 }
 
+/// Cards per Movies/Series rail. The full list is one tab away; a rail of
+/// thousands is slow to build and nobody scrolls it on a remote.
+@visibleForTesting
+const kHomeRailLimit = 30;
+
 class _MoviesRail extends StatelessWidget {
   const _MoviesRail({
     required this.movies,
@@ -519,6 +524,7 @@ class _MoviesRail extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final cubit = context.read<HomeCubit>();
     final cards = movies
+        .take(kHomeRailLimit)
         .map(
           (m) => PosterCard(
             title: m.title,
@@ -554,6 +560,7 @@ class _SeriesRail extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final cubit = context.read<HomeCubit>();
     final cards = series
+        .take(kHomeRailLimit)
         .map(
           (s) => PosterCard(
             title: s.title,
