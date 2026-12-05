@@ -181,4 +181,41 @@ void main() {
       expect(rows.map((r) => r.categoryId), ['c1', 'c2']);
     });
   });
+
+  test('deletePlaylist removes its content and keeps other playlists', () async {
+    for (final pid in ['p1', 'p2']) {
+      await db.into(db.playlists).insert(PlaylistsCompanion.insert(
+          id: pid, name: pid, type: 'm3u', initial: 'P'));
+      await db.into(db.channels).insert(ChannelsCompanion.insert(
+          id: '$pid-c', playlistId: pid, name: 'C', number: '1',
+          streamUrl: 'u'));
+      await db.into(db.vodItems).insert(VodItemsCompanion.insert(
+          id: '$pid-m', playlistId: pid, title: 'M', streamUrl: 'u'));
+      await db.into(db.seriesItems).insert(SeriesItemsCompanion.insert(
+          id: '$pid-s', playlistId: pid, title: 'S'));
+      await db.into(db.seasons).insert(SeasonsCompanion.insert(
+          id: '$pid-s1', seriesId: '$pid-s', number: 1));
+      await db.into(db.episodes).insert(EpisodesCompanion.insert(
+          id: '$pid-e1', seasonId: '$pid-s1', title: 'E', number: 1,
+          streamUrl: 'u'));
+      await db.saveProgress(WatchProgressRowsCompanion(
+        itemKey: Value('movie:$pid-m'), playlistId: Value(pid),
+        kind: const Value('movie'), positionSec: const Value(10),
+        durationSec: const Value(100), updatedAt: Value(DateTime.utc(2026)),
+      ));
+    }
+
+    await db.deletePlaylist('p1');
+
+    Future<List<String>> ids(TableInfo t, GeneratedColumn<String> id) async =>
+        [for (final r in await db.select(t).get()) (r as dynamic).id as String];
+    expect(await ids(db.playlists, db.playlists.id), ['p2']);
+    expect(await ids(db.channels, db.channels.id), ['p2-c']);
+    expect(await ids(db.vodItems, db.vodItems.id), ['p2-m']);
+    expect(await ids(db.seriesItems, db.seriesItems.id), ['p2-s']);
+    expect(await ids(db.seasons, db.seasons.id), ['p2-s1']);
+    expect(await ids(db.episodes, db.episodes.id), ['p2-e1']);
+    final progress = await db.select(db.watchProgressRows).get();
+    expect(progress.map((r) => r.playlistId), ['p2']);
+  });
 }
