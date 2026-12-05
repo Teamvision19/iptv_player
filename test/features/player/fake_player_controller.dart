@@ -26,7 +26,24 @@ class FakePlayerController implements PlayerController {
   /// Emitted as [PlayerStatus.buffering] on every status tick.
   bool buffering = false;
 
+  /// Seconds loaded while holding after a stall; null when not holding.
+  Duration? refillLoaded;
+
   int initializeCount = 0;
+  int releaseCount = 0;
+
+  /// Emitted as [PlayerStatus.stuck] on every status tick.
+  bool stuck = false;
+
+  @override
+  Future<void> release() async {
+    releaseCount++;
+    _initialized = false;
+    _playing = false;
+  }
+
+  /// How many seeks reached the backend.
+  int seekCount = 0;
 
   @override
   Future<void> initialize(String url, {Duration? startAt}) async {
@@ -59,6 +76,7 @@ class FakePlayerController implements PlayerController {
 
   @override
   Future<void> seek(Duration position) async {
+    seekCount++;
     _position = position;
     _emit();
   }
@@ -87,6 +105,21 @@ class FakePlayerController implements PlayerController {
   String? get streamBadge => null;
 
   @override
+  List<MediaTrack> audioTracks = const [];
+  @override
+  List<MediaTrack> subtitleTracks = const [];
+  @override
+  int? activeAudio;
+  @override
+  int? activeSubtitle;
+
+  @override
+  void selectAudio(int id) => activeAudio = id;
+
+  @override
+  void selectSubtitle(int? id) => activeSubtitle = id;
+
+  @override
   Future<void> dispose() async {
     await _statusCtrl.close();
   }
@@ -97,12 +130,17 @@ class FakePlayerController implements PlayerController {
 
   void _emit() {
     if (!_statusCtrl.isClosed) {
-      _statusCtrl.add(PlayerStatus(
-        isPlaying: _playing,
-        position: _position,
-        duration: _duration,
-        buffering: buffering,
-      ));
+      _statusCtrl.add(
+        PlayerStatus(
+          isPlaying: _playing,
+          position: _position,
+          duration: _duration,
+          buffering: buffering,
+          refillLoaded: refillLoaded,
+          stuck: stuck,
+          refillTarget: const Duration(seconds: 30),
+        ),
+      );
     }
   }
 }

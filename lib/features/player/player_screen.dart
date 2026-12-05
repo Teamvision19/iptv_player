@@ -1,13 +1,10 @@
-import 'dart:io' show Platform;
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/a11y/accessibility_cubit.dart';
-import '../../core/a11y/accessibility_settings.dart';
-import '../../core/a11y/caption_style.dart';
 import '../../core/theme/app_sizes.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/focusable_button.dart';
@@ -29,12 +26,11 @@ class _LivePill extends StatelessWidget {
         color: context.palette.live,
         borderRadius: BorderRadius.circular(4),
       ),
-      child: const Text(
-        'LIVE',
-        style: TextStyle(
+      child: Text(
+        AppLocalizations.of(context)!.liveBadge,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
           color: Colors.white,
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w700,
           letterSpacing: 1,
         ),
       ),
@@ -61,6 +57,7 @@ class _PlayerError extends StatelessWidget {
         PlaybackFailure.unavailable => l10n.playbackFailedUnavailable,
         PlaybackFailure.refused => l10n.playbackFailedRefused,
         PlaybackFailure.timeout => l10n.playbackFailedTimeout,
+        PlaybackFailure.stuck => l10n.playbackFailedStuck,
         PlaybackFailure.unknown => l10n.playbackFailedUnknown,
       };
 
@@ -84,7 +81,8 @@ class _PlayerError extends StatelessWidget {
               Text(
                 _message(l10n, failure),
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 18),
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(color: Colors.white),
               ),
               const SizedBox(height: 24),
               Row(
@@ -197,12 +195,20 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // On TV, leaving the app (Home/recents) backgrounds it without a clean
-    // dispose; checkpoint the position now so resume works after a kill.
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.hidden) {
-      _cubit?.saveProgressNow();
+    final android = defaultTargetPlatform == TargetPlatform.android;
+    switch (state) {
+      case AppLifecycleState.hidden || AppLifecycleState.paused when android:
+        // Home or TV standby: free the decoder, see suspendForBackground.
+        _cubit?.suspendForBackground();
+      case AppLifecycleState.resumed when android:
+        _cubit?.resumeFromBackground();
+      case AppLifecycleState.paused ||
+          AppLifecycleState.inactive ||
+          AppLifecycleState.hidden:
+        // Backgrounding may end in a kill without a clean dispose.
+        _cubit?.saveProgressNow();
+      default:
+        break;
     }
   }
 
@@ -227,7 +233,8 @@ class _PlayerScreenState extends State<PlayerScreen>
     if (cubit == null) return false;
 
     final key = event.logicalKey;
-    final isSeekKey = key == LogicalKeyboardKey.arrowLeft ||
+    final isSeekKey =
+        key == LogicalKeyboardKey.arrowLeft ||
         key == LogicalKeyboardKey.arrowRight;
     // Only while the controls are hidden. Once they are up, left/right belong
     // to focus traversal — otherwise every press from a button seeks and
@@ -329,10 +336,47 @@ class _PlayerScreenState extends State<PlayerScreen>
         kind: widget.kind,
         playlistId: widget.playlistId,
         recentKey: widget.recentKey,
+        subtitlesByDefault: context.read<AccessibilityCubit>().state.captionsOn,
       );
       _cubit!.start();
     }
   }
+
+  Future<void> _pickSubtitle(PlayerUiState state) async {
+    final l10n = AppLocalizations.of(context)!;
+    final picked = await showTrackPicker(
+      context,
+      title: l10n.subtitles,
+      options: [
+        (id: _kTrackOff, label: l10n.subtitlesOff),
+        for (final t in state.subtitleTracks)
+          (id: t.id, label: _trackName(l10n, t)),
+      ],
+      selected: state.activeSubtitle ?? _kTrackOff,
+    );
+    if (picked == null || !mounted) return;
+    final id = picked == _kTrackOff ? null : picked;
+    _cubit!.selectSubtitle(id);
+    // Remembered as the default for the next video.
+    context.read<AccessibilityCubit>().setCaptions(id != null);
+  }
+
+  Future<void> _pickAudio(PlayerUiState state) async {
+    final l10n = AppLocalizations.of(context)!;
+    final picked = await showTrackPicker(
+      context,
+      title: l10n.audioTrack,
+      options: [
+        for (final t in state.audioTracks)
+          (id: t.id, label: _trackName(l10n, t)),
+      ],
+      selected: state.activeAudio ?? 0,
+    );
+    if (picked != null && mounted) _cubit!.selectAudio(picked);
+  }
+
+  static String _trackName(AppLocalizations l10n, MediaTrack t) =>
+      t.label.isNotEmpty ? t.label : l10n.trackNumber(t.id + 1);
 
   @override
   void dispose() {
@@ -392,6 +436,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
 
     final l10n = AppLocalizations.of(context)!;
+    final tt = Theme.of(context).textTheme;
     final isLive = _cubit!.isLive;
 
     return BlocProvider<PlayerCubit>.value(
@@ -434,16 +479,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                     // Opening / re-buffering spinner. Sits above the video so
                     // it also covers the black gap before the first frame.
                     if (state.loading && state.error == null)
-                      const Center(
-                        child: SizedBox(
-                          width: 56,
-                          height: 56,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 3,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
+                      Center(child: _LoadingIndicator(state: state)),
 
                     // Playback failed — say so instead of showing black.
                     if (state.error != null)
@@ -502,10 +538,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                                   children: [
                                     Text(
                                       widget.title,
-                                      style: const TextStyle(
+                                      style: tt.titleLarge?.copyWith(
                                         color: Colors.white,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -513,11 +547,10 @@ class _PlayerScreenState extends State<PlayerScreen>
                                     if (widget.subtitle != null)
                                       Text(
                                         widget.subtitle!,
-                                        style: TextStyle(
+                                        style: tt.bodyMedium?.copyWith(
                                           color: Colors.white.withValues(
                                             alpha: 0.7,
                                           ),
-                                          fontSize: 13,
                                         ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
@@ -546,74 +579,17 @@ class _PlayerScreenState extends State<PlayerScreen>
                                     ),
                                     child: Text(
                                       state.streamBadge!,
-                                      style: const TextStyle(
+                                      style: tt.labelMedium?.copyWith(
                                         color: Colors.white,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
                                       ),
                                     ),
                                   ),
                                 ),
-                              // HD quality badge
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: context.palette.accent.withValues(
-                                    alpha: 0.9,
-                                  ),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: const Text(
-                                  'HD',
-                                  style: TextStyle(
-                                    color: Colors.black,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
                             ],
                           ),
                         ),
                       ),
                     ),
-
-                    // Captions overlay
-                    if (state.captionsOn)
-                      Positioned(
-                        bottom: 96,
-                        left: 32,
-                        right: 32,
-                        child:
-                            BlocBuilder<
-                              AccessibilityCubit,
-                              AccessibilitySettings
-                            >(
-                              builder: (context, a11y) {
-                                final cs = CaptionStyle.from(a11y);
-                                return Center(
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 4,
-                                    ),
-                                    color: cs.backgroundColor,
-                                    child: Text(
-                                      '— Captions —',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: cs.textColor,
-                                        fontSize: cs.fontSize,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                      ),
 
                     // Bottom controls
                     Positioned(
@@ -653,9 +629,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                                   children: [
                                     Text(
                                       _formatDuration(state.position),
-                                      style: const TextStyle(
+                                      style: tt.labelMedium?.copyWith(
                                         color: Colors.white,
-                                        fontSize: 12,
                                       ),
                                     ),
                                     Expanded(
@@ -750,9 +725,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                                     ),
                                     Text(
                                       _formatDuration(state.duration),
-                                      style: const TextStyle(
+                                      style: tt.labelMedium?.copyWith(
                                         color: Colors.white,
-                                        fontSize: 12,
                                       ),
                                     ),
                                   ],
@@ -873,31 +847,32 @@ class _PlayerScreenState extends State<PlayerScreen>
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
-                                  // Mute / volume toggle
-                                  FocusableButton(
-                                    semanticLabel: state.muted
-                                        ? 'Unmute'
-                                        : 'Mute',
-                                    onPressed: () => context
-                                        .read<PlayerCubit>()
-                                        .toggleMute(),
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(6),
-                                      child: Icon(
-                                        state.muted
-                                            ? Icons.volume_off
-                                            : Icons.volume_up,
-                                        color: Colors.white.withValues(
-                                          alpha: 0.6,
+                                  // Volume (desktop only). Phones and TVs
+                                  // have volume keys on the device or remote,
+                                  // so a mute button there is a dead stop on
+                                  // the way to the track buttons.
+                                  if (defaultTargetPlatform !=
+                                      TargetPlatform.android) ...[
+                                    FocusableButton(
+                                      semanticLabel: state.muted
+                                          ? l10n.unmute
+                                          : l10n.mute,
+                                      onPressed: () => context
+                                          .read<PlayerCubit>()
+                                          .toggleMute(),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(6),
+                                        child: Icon(
+                                          state.muted
+                                              ? Icons.volume_off
+                                              : Icons.volume_up,
+                                          color: Colors.white.withValues(
+                                            alpha: 0.6,
+                                          ),
+                                          size: IconSize.md,
                                         ),
-                                        size: IconSize.md,
                                       ),
                                     ),
-                                  ),
-                                  // Volume slider (desktop only). On Android/TV volume
-                                  // is hardware-controlled, so the slider is just a
-                                  // dead focus stop — the mute button stays.
-                                  if (!Platform.isAndroid) ...[
                                     SizedBox(
                                       width: 100,
                                       child: Slider(
@@ -915,43 +890,42 @@ class _PlayerScreenState extends State<PlayerScreen>
                                     ),
                                     const SizedBox(width: 8),
                                   ],
-                                  // CC toggle
-                                  FocusableButton(
-                                    semanticLabel: state.captionsOn
-                                        ? 'Captions on'
-                                        : 'Captions off',
-                                    onPressed: () => context
-                                        .read<PlayerCubit>()
-                                        .toggleCaptions(),
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(6),
-                                      child: Icon(
-                                        Icons.closed_caption,
-                                        color: state.captionsOn
-                                            ? context.palette.accent
-                                            : Colors.white.withValues(
-                                                alpha: 0.6,
-                                              ),
-                                        size: IconSize.md,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  // Audio track button (placeholder)
-                                  FocusableButton(
-                                    semanticLabel: l10n.audioTrack,
-                                    onPressed: () {},
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(6),
-                                      child: Icon(
-                                        Icons.audiotrack,
-                                        color: Colors.white.withValues(
-                                          alpha: 0.6,
+                                  // Only when the stream has subtitles.
+                                  if (state.subtitleTracks.isNotEmpty)
+                                    FocusableButton(
+                                      semanticLabel: l10n.subtitles,
+                                      onPressed: () => _pickSubtitle(state),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(6),
+                                        child: Icon(
+                                          Icons.closed_caption,
+                                          color: state.activeSubtitle != null
+                                              ? context.palette.accent
+                                              : Colors.white.withValues(
+                                                  alpha: 0.6,
+                                                ),
+                                          size: IconSize.md,
                                         ),
-                                        size: IconSize.md,
                                       ),
                                     ),
-                                  ),
+                                  // Only when there is a language to switch to.
+                                  if (state.audioTracks.length > 1) ...[
+                                    const SizedBox(width: 8),
+                                    FocusableButton(
+                                      semanticLabel: l10n.audioTrack,
+                                      onPressed: () => _pickAudio(state),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(6),
+                                        child: Icon(
+                                          Icons.audiotrack,
+                                          color: Colors.white.withValues(
+                                            alpha: 0.6,
+                                          ),
+                                          size: IconSize.md,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ],
@@ -968,4 +942,113 @@ class _PlayerScreenState extends State<PlayerScreen>
       ),
     );
   }
+}
+
+/// Spinner while opening or re-buffering. While holding after a stall it
+/// fills up and says how much is loaded, so the wait does not look frozen.
+class _LoadingIndicator extends StatelessWidget {
+  final PlayerUiState state;
+
+  const _LoadingIndicator({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final loaded = state.refillLoadedSec;
+    final target = state.refillTargetSec;
+    final holding = loaded != null && target > 0;
+    final spinner = SizedBox(
+      width: 56,
+      height: 56,
+      child: CircularProgressIndicator(
+        value: holding ? (loaded / target).clamp(0.0, 1.0) : null,
+        strokeWidth: 3,
+        color: Colors.white,
+        backgroundColor: holding ? Colors.white24 : null,
+      ),
+    );
+    if (!holding) return spinner;
+    final l10n = AppLocalizations.of(context)!;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        spinner,
+        const SizedBox(height: 16),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Text(
+              l10n.loadingAhead(loaded.clamp(0, target), target),
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(color: Colors.white),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+const _kTrackOff = -1;
+
+/// A list of tracks to choose from; returns the picked id, or null when
+/// dismissed. Focus starts on the current one.
+Future<int?> showTrackPicker(
+  BuildContext context, {
+  required String title,
+  required List<({int id, String label})> options,
+  required int selected,
+}) {
+  return showDialog<int>(
+    context: context,
+    builder: (context) {
+      final p = context.palette;
+      final tt = Theme.of(context).textTheme;
+      return AlertDialog(
+        backgroundColor: p.bg2,
+        title: Text(title, style: tt.titleLarge?.copyWith(color: p.fg)),
+        content: SizedBox(
+          width: 360,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final o in options)
+                  FocusableButton(
+                    autofocus: o.id == selected,
+                    semanticLabel: o.label,
+                    onPressed: () => Navigator.of(context).pop(o.id),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 32,
+                            child: o.id == selected
+                                ? Icon(Icons.check, color: p.accent)
+                                : null,
+                          ),
+                          Expanded(
+                            child: Text(
+                              o.label,
+                              style: tt.bodyLarge?.copyWith(
+                                color: o.id == selected ? p.accent : p.fg,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }

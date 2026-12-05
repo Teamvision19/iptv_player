@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iptv_player/core/a11y/accessibility_cubit.dart';
@@ -13,7 +13,7 @@ import 'package:iptv_player/l10n/generated/app_localizations.dart';
 ///
 /// Reads [AccessibilityCubit] and [LocaleCubit] via [BlocBuilder] and exposes:
 /// - Language selector (EN / عربي)
-/// - Display toggles: High contrast, Reduce motion, Colorblind-safe, High-legibility font
+/// - Display toggles: High contrast, Reduce motion, High-legibility font
 /// - Text size selector (Default / Large / Larger)
 /// - Captions section: on/off, size, background opacity, color
 /// - Compliance note at the bottom
@@ -91,8 +91,10 @@ class _LogsEntry extends StatelessWidget {
             Icon(Icons.description_outlined, color: p.fg, size: IconSize.sm),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(l10n.viewLogs,
-                  style: Theme.of(context).textTheme.bodyLarge),
+              child: Text(
+                l10n.viewLogs,
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
             ),
             Icon(Icons.chevron_right, color: p.dim, size: IconSize.sm),
           ],
@@ -110,10 +112,8 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       title,
-      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: context.palette.dim,
-            letterSpacing: 0.8,
-          ),
+      style: Theme.of(context).textTheme.labelLarge
+          ?.copyWith(color: context.palette.dim, letterSpacing: 0.8),
     );
   }
 }
@@ -197,12 +197,9 @@ class _LangChip extends StatelessWidget {
               child: Text(
                 label,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: selected
-                          ? context.palette.bg
-                          : context.palette.fg,
-                      fontWeight:
-                          selected ? FontWeight.w600 : FontWeight.normal,
-                    ),
+                  color: selected ? context.palette.bg : context.palette.fg,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+                ),
               ),
             ),
           ),
@@ -235,7 +232,8 @@ class _DisplayToggles extends StatelessWidget {
               _ToggleRow(
                 label: l10n.highContrast,
                 value: state.highContrast,
-                onChanged: (_) => ctx.read<AccessibilityCubit>().toggleHighContrast(),
+                onChanged: (_) =>
+                    ctx.read<AccessibilityCubit>().toggleHighContrast(),
                 semanticLabel: l10n.highContrast,
                 isFirst: true,
               ),
@@ -243,21 +241,16 @@ class _DisplayToggles extends StatelessWidget {
               _ToggleRow(
                 label: l10n.reduceMotion,
                 value: state.reduceMotion,
-                onChanged: (_) => ctx.read<AccessibilityCubit>().toggleReduceMotion(),
+                onChanged: (_) =>
+                    ctx.read<AccessibilityCubit>().toggleReduceMotion(),
                 semanticLabel: l10n.reduceMotion,
-              ),
-              const _Divider(),
-              _ToggleRow(
-                label: l10n.colorblindSafe,
-                value: state.colorblindSafe,
-                onChanged: (_) => ctx.read<AccessibilityCubit>().toggleColorblindSafe(),
-                semanticLabel: l10n.colorblindSafe,
               ),
               const _Divider(),
               _ToggleRow(
                 label: l10n.highLegibilityFont,
                 value: state.hyperlegibleFont,
-                onChanged: (_) => ctx.read<AccessibilityCubit>().toggleHyperlegible(),
+                onChanged: (_) =>
+                    ctx.read<AccessibilityCubit>().toggleHyperlegible(),
                 semanticLabel: l10n.highLegibilityFont,
                 isLast: true,
               ),
@@ -294,9 +287,7 @@ class _ToggleRow extends StatelessWidget {
       child: SwitchListTile(
         title: Text(
           label,
-          style: Theme.of(context)
-              .textTheme
-              .bodyMedium
+          style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: context.palette.fg),
         ),
         value: value,
@@ -358,7 +349,8 @@ class _TextSizeSelector extends StatelessWidget {
                 return _SegmentChip(
                   label: opt.label,
                   selected: selected,
-                  onTap: () => ctx.read<AccessibilityCubit>().setTextScale(opt.value),
+                  onTap: () =>
+                      ctx.read<AccessibilityCubit>().setTextScale(opt.value),
                   semanticLabel: '${l10n.textSize} ${opt.label}',
                 );
               }).toList(),
@@ -402,12 +394,9 @@ class _SegmentChip extends StatelessWidget {
               child: Text(
                 label,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: selected
-                          ? context.palette.bg
-                          : context.palette.fg,
-                      fontWeight:
-                          selected ? FontWeight.w600 : FontWeight.normal,
-                    ),
+                  color: selected ? context.palette.bg : context.palette.fg,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+                ),
               ),
             ),
           ),
@@ -438,37 +427,27 @@ class _CaptionsSection extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Captions on/off toggle
+              // Default for the player's subtitle picker, which also sets it.
               Semantics(
-                label: l10n.captionsLabel,
+                label: l10n.subtitlesWhenAvailable,
                 toggled: state.captionsOn,
                 child: SwitchListTile(
                   title: Text(
-                    l10n.captionsLabel,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodyMedium
+                    l10n.subtitlesWhenAvailable,
+                    style: Theme.of(context).textTheme.bodyMedium
                         ?.copyWith(color: context.palette.fg),
                   ),
                   value: state.captionsOn,
-                  onChanged: (_) => ctx.read<AccessibilityCubit>().toggleCaptions(),
+                  onChanged: (_) =>
+                      ctx.read<AccessibilityCubit>().toggleCaptions(),
                   activeThumbColor: context.palette.accent,
                   shape: const RoundedRectangleBorder(
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(14),
+                    ),
                   ),
                 ),
               ),
-              if (state.captionsOn) ...[
-                const _Divider(),
-                _SubSectionLabel(title: l10n.captionSize),
-                _CaptionSizeRow(currentSize: state.captionSize, ctx: ctx),
-                const _Divider(),
-                _SubSectionLabel(title: l10n.captionBackground),
-                _CaptionBgRow(currentOpacity: state.captionBgOpacity, ctx: ctx),
-                const _Divider(),
-                _SubSectionLabel(title: l10n.captionColor),
-                _CaptionColorRow(currentColor: state.captionColor, ctx: ctx),
-              ],
             ],
           ),
         );
@@ -476,207 +455,6 @@ class _CaptionsSection extends StatelessWidget {
     );
   }
 }
-
-class _SubSectionLabel extends StatelessWidget {
-  final String title;
-  const _SubSectionLabel({required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Text(
-        title,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: context.palette.dim,
-              letterSpacing: 0.6,
-            ),
-      ),
-    );
-  }
-}
-
-class _CaptionSizeRow extends StatelessWidget {
-  final double currentSize;
-  final BuildContext ctx;
-
-  const _CaptionSizeRow({required this.currentSize, required this.ctx});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final options = [
-      (label: l10n.captionSizeSmall, value: 18.0),
-      (label: l10n.captionSizeMedium, value: 24.0),
-      (label: l10n.sizeLarge, value: 32.0),
-    ];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      child: Semantics(
-        label: l10n.captionSize,
-        child: Row(
-          children: options.map((opt) {
-            final selected = currentSize == opt.value;
-            return Expanded(
-              child: Semantics(
-                label: '${l10n.captionSize} ${opt.label}',
-                selected: selected,
-                button: true,
-                child: GestureDetector(
-                  onTap: () => ctx.read<AccessibilityCubit>().setCaptionSize(opt.value),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? context.palette.accent
-                          : context.palette.surface2,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Center(
-                      child: Text(
-                        opt.label,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: selected
-                                  ? context.palette.bg
-                                  : context.palette.fg,
-                              fontWeight: selected
-                                  ? FontWeight.w600
-                                  : FontWeight.normal,
-                            ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ),
-    );
-  }
-}
-
-class _CaptionBgRow extends StatelessWidget {
-  final double currentOpacity;
-  final BuildContext ctx;
-
-  const _CaptionBgRow({required this.currentOpacity, required this.ctx});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final options = [
-      (label: l10n.bgNone, value: 0.0),
-      (label: l10n.bgLight, value: 0.45),
-      (label: l10n.bgSolid, value: 0.85),
-    ];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      child: Semantics(
-        label: l10n.captionBackground,
-        child: Row(
-          children: options.map((opt) {
-            final selected = currentOpacity == opt.value;
-            return Expanded(
-              child: Semantics(
-                label: '${l10n.captionBackground} ${opt.label}',
-                selected: selected,
-                button: true,
-                child: GestureDetector(
-                  onTap: () => ctx.read<AccessibilityCubit>().setCaptionBg(opt.value),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? context.palette.accent
-                          : context.palette.surface2,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Center(
-                      child: Text(
-                        opt.label,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: selected
-                                  ? context.palette.bg
-                                  : context.palette.fg,
-                              fontWeight: selected
-                                  ? FontWeight.w600
-                                  : FontWeight.normal,
-                            ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ),
-    );
-  }
-}
-
-class _CaptionColorRow extends StatelessWidget {
-  final int currentColor;
-  final BuildContext ctx;
-
-  const _CaptionColorRow({required this.currentColor, required this.ctx});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final options = [
-      (label: l10n.colorWhite, value: 0xFFFFFFFF, color: const Color(0xFFFFFFFF)),
-      (label: l10n.colorYellow, value: 0xFFFFE23D, color: const Color(0xFFFFE23D)),
-      (label: l10n.colorCyan, value: 0xFF5EE7FF, color: const Color(0xFF5EE7FF)),
-    ];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      child: Semantics(
-        label: l10n.captionColor,
-        child: Row(
-          children: options.map((opt) {
-            final selected = currentColor == opt.value;
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Semantics(
-                label: '${l10n.captionColor} ${opt.label}',
-                selected: selected,
-                button: true,
-                child: GestureDetector(
-                  onTap: () => ctx.read<AccessibilityCubit>().setCaptionColor(opt.value),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: opt.color,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: selected
-                            ? context.palette.accent
-                            : context.palette.border,
-                        width: selected ? 3 : 1,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Compliance note
-// ---------------------------------------------------------------------------
 
 class _ComplianceNote extends StatelessWidget {
   const _ComplianceNote();
@@ -687,9 +465,8 @@ class _ComplianceNote extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Text(
         AppLocalizations.of(context)!.complianceNote,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: context.palette.dim,
-            ),
+        style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: context.palette.dim),
         textAlign: TextAlign.center,
       ),
     );

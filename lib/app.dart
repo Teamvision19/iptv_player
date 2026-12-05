@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import 'core/a11y/accessibility_cubit.dart';
 import 'core/a11y/accessibility_settings.dart';
 import 'core/i18n/locale_cubit.dart';
@@ -30,13 +31,25 @@ class NoorApp extends StatelessWidget {
           return BlocBuilder<AccessibilityCubit, AccessibilitySettings>(
             builder: (context, a11y) {
               final rtl = locale.languageCode == 'ar';
-              final palette = a11y.highContrast ? AppPalette.highContrast : AppPalette.standard;
+              final palette = a11y.highContrast
+                  ? AppPalette.highContrast
+                  : AppPalette.standard;
               return MaterialApp.router(
                 debugShowCheckedModeBanner: false,
                 routerConfig: router,
                 locale: locale,
-                theme: buildTheme(palette: palette, hyperlegible: a11y.hyperlegibleFont, rtl: rtl),
-                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                theme: buildTheme(
+                  palette: palette,
+                  hyperlegible: a11y.hyperlegibleFont,
+                  rtl: rtl,
+                ),
+                localizationsDelegates: const [
+                  ...AppLocalizations.localizationsDelegates,
+                  // The generated list registers flutter_localizations'
+                  // Material strings, a different type from material_ui's,
+                  // so in Arabic AppBars and dialogs found none and threw.
+                  ...GlobalMaterialLocalizations.delegates,
+                ],
                 supportedLocales: AppLocalizations.supportedLocales,
                 builder: (context, child) {
                   final mq = MediaQuery.of(context);
@@ -46,7 +59,9 @@ class NoorApp extends StatelessWidget {
                       disableAnimations: a11y.reduceMotion,
                     ),
                     child: Directionality(
-                      textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+                      textDirection: rtl
+                          ? TextDirection.rtl
+                          : TextDirection.ltr,
                       child: child!,
                     ),
                   );

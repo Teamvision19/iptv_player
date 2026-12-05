@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iptv_player/data/models/models.dart';
 import 'package:iptv_player/features/player/cubit/player_cubit.dart';
+import 'package:iptv_player/features/player/video_controller.dart';
 import 'package:iptv_player/data/repositories/fakes/fake_repositories.dart';
 
 import 'fake_player_controller.dart';
@@ -42,20 +43,25 @@ void main() {
         expect(cubit.state.showControls, isTrue);
       });
 
-      test('pausing keeps controls visible (no auto-hide while paused)',
-          () async {
-        await cubit.start();
-        expect(cubit.state.isPlaying, isTrue);
-        cubit.hideControlsForTesting();
-        expect(cubit.state.showControls, isFalse);
+      test(
+        'pausing keeps controls visible (no auto-hide while paused)',
+        () async {
+          await cubit.start();
+          expect(cubit.state.isPlaying, isTrue);
+          cubit.hideControlsForTesting();
+          expect(cubit.state.showControls, isFalse);
 
-        await cubit.togglePlayPause(); // pause
-        await Future<void>.delayed(const Duration(milliseconds: 10));
+          await cubit.togglePlayPause(); // pause
+          await Future<void>.delayed(const Duration(milliseconds: 10));
 
-        expect(cubit.state.isPlaying, isFalse);
-        expect(cubit.state.showControls, isTrue,
-            reason: 'Controls must reappear and stay when paused');
-      });
+          expect(cubit.state.isPlaying, isFalse);
+          expect(
+            cubit.state.showControls,
+            isTrue,
+            reason: 'Controls must reappear and stay when paused',
+          );
+        },
+      );
     });
 
     group('live-aware progress', () {
@@ -75,7 +81,11 @@ void main() {
         await liveCubit.close();
 
         final saved = await livePlayback.progressFor('channel:c1');
-        expect(saved, isNull, reason: 'Live channels must not persist watch progress');
+        expect(
+          saved,
+          isNull,
+          reason: 'Live channels must not persist watch progress',
+        );
       });
 
       test('movie kind: after start()+close(), progress IS saved', () async {
@@ -95,36 +105,45 @@ void main() {
         await movieCubit.close();
 
         final saved = await moviePlayback.progressFor('movie:m1');
-        expect(saved, isNotNull, reason: 'VOD (movie) must persist watch progress on close');
+        expect(
+          saved,
+          isNotNull,
+          reason: 'VOD (movie) must persist watch progress on close',
+        );
         expect(saved!.positionSec, 60);
       });
 
-      test('movie kind: saveProgressNow() persists mid-playback (no close)',
-          () async {
-        final controller = FakePlayerController();
-        final playback = FakePlaybackRepository();
-        final cubit = PlayerCubit(
-          controller,
-          playback,
-          itemKey: 'movie:m2',
-          url: 'http://vod',
-          title: 'Dune',
-          kind: MediaKind.movie,
-          playlistId: 'p1',
-        );
-        await cubit.start();
-        await controller.seek(const Duration(seconds: 120));
+      test(
+        'movie kind: saveProgressNow() persists mid-playback (no close)',
+        () async {
+          final controller = FakePlayerController();
+          final playback = FakePlaybackRepository();
+          final cubit = PlayerCubit(
+            controller,
+            playback,
+            itemKey: 'movie:m2',
+            url: 'http://vod',
+            title: 'Dune',
+            kind: MediaKind.movie,
+            playlistId: 'p1',
+          );
+          await cubit.start();
+          await controller.seek(const Duration(seconds: 120));
 
-        // Simulates the periodic timer / app-background checkpoint firing
-        // before any clean close().
-        await cubit.saveProgressNow();
+          // Simulates the periodic timer / app-background checkpoint firing
+          // before any clean close().
+          await cubit.saveProgressNow();
 
-        final saved = await playback.progressFor('movie:m2');
-        expect(saved, isNotNull,
-            reason: 'progress must persist mid-playback, not only on close');
-        expect(saved!.positionSec, 120);
-        await cubit.close();
-      });
+          final saved = await playback.progressFor('movie:m2');
+          expect(
+            saved,
+            isNotNull,
+            reason: 'progress must persist mid-playback, not only on close',
+          );
+          expect(saved!.positionSec, 120);
+          await cubit.close();
+        },
+      );
 
       test('channel kind: saveProgressNow() persists nothing (live)', () async {
         final controller = FakePlayerController();
@@ -146,51 +165,57 @@ void main() {
         await cubit.close();
       });
 
-      test('start() records the item in recently-viewed (live included)',
-          () async {
-        final playback = FakePlaybackRepository();
-        final cubit = PlayerCubit(
-          FakePlayerController(),
-          playback,
-          itemKey: 'channel:c1',
-          url: 'http://live',
-          title: 'NOOR One',
-          kind: MediaKind.channel,
-          playlistId: 'p1',
-        );
-        await cubit.start();
-        await Future<void>.delayed(Duration.zero);
+      test(
+        'start() records the item in recently-viewed (live included)',
+        () async {
+          final playback = FakePlaybackRepository();
+          final cubit = PlayerCubit(
+            FakePlayerController(),
+            playback,
+            itemKey: 'channel:c1',
+            url: 'http://live',
+            title: 'NOOR One',
+            kind: MediaKind.channel,
+            playlistId: 'p1',
+          );
+          await cubit.start();
+          await Future<void>.delayed(Duration.zero);
 
-        final recent =
-            await playback.recentlyViewed('p1', prefix: 'channel:').first;
-        expect(recent, contains('channel:c1'));
+          final recent = await playback
+              .recentlyViewed('p1', prefix: 'channel:')
+              .first;
+          expect(recent, contains('channel:c1'));
 
-        await cubit.close();
-      });
+          await cubit.close();
+        },
+      );
 
-      test('start() records recentKey (series) when playing an episode',
-          () async {
-        final playback = FakePlaybackRepository();
-        final cubit = PlayerCubit(
-          FakePlayerController(),
-          playback,
-          itemKey: 'episode:e9',
-          url: 'http://vod',
-          title: 'Ep 9',
-          kind: MediaKind.episode,
-          playlistId: 'p1',
-          recentKey: 'series:s1',
-        );
-        await cubit.start();
-        await Future<void>.delayed(Duration.zero);
+      test(
+        'start() records recentKey (series) when playing an episode',
+        () async {
+          final playback = FakePlaybackRepository();
+          final cubit = PlayerCubit(
+            FakePlayerController(),
+            playback,
+            itemKey: 'episode:e9',
+            url: 'http://vod',
+            title: 'Ep 9',
+            kind: MediaKind.episode,
+            playlistId: 'p1',
+            recentKey: 'series:s1',
+          );
+          await cubit.start();
+          await Future<void>.delayed(Duration.zero);
 
-        final recent =
-            await playback.recentlyViewed('p1', prefix: 'series:').first;
-        expect(recent, contains('series:s1'));
-        expect(recent, isNot(contains('episode:e9')));
+          final recent = await playback
+              .recentlyViewed('p1', prefix: 'series:')
+              .first;
+          expect(recent, contains('series:s1'));
+          expect(recent, isNot(contains('episode:e9')));
 
-        await cubit.close();
-      });
+          await cubit.close();
+        },
+      );
 
       test('isLive returns true for channel, false for movie', () {
         final liveController = FakePlayerController();
@@ -236,8 +261,11 @@ void main() {
         await liveCubit.start();
 
         // The controller should NOT have been seeked (position stays at zero)
-        expect(liveController.position, Duration.zero,
-            reason: 'Live channels must not seek to a resume position');
+        expect(
+          liveController.position,
+          Duration.zero,
+          reason: 'Live channels must not seek to a resume position',
+        );
 
         await liveCubit.close();
       });
@@ -246,13 +274,13 @@ void main() {
     group('resume & watched handling', () {
       // FakePlayerController reports a 90-minute (5400 s) duration.
       WatchProgress progressAt(int pos) => WatchProgress(
-            itemKey: 'movie:m1',
-            playlistId: 'p1',
-            kind: MediaKind.movie,
-            positionSec: pos,
-            durationSec: 5400,
-            updatedAt: DateTime.utc(2026),
-          );
+        itemKey: 'movie:m1',
+        playlistId: 'p1',
+        kind: MediaKind.movie,
+        positionSec: pos,
+        durationSec: 5400,
+        updatedAt: DateTime.utc(2026),
+      );
 
       test('partially watched item resumes at the saved position', () async {
         await playback.saveProgress(progressAt(2400));
@@ -263,33 +291,60 @@ void main() {
       test('watched item (>= 95%) restarts from the beginning', () async {
         await playback.saveProgress(progressAt(5300)); // ~98% watched
         await cubit.start();
-        expect(controller.position, Duration.zero,
-            reason: 'A finished item must replay from the start, not resume '
-                'at the last seconds');
-      });
-
-      test('closing before playback begins keeps the existing resume point',
-          () async {
-        // User backs out while the stream is still buffering: the controller
-        // position is still zero. That zero must not clobber the real
-        // resume point saved by an earlier session.
-        await playback.saveProgress(progressAt(2400));
-
-        final earlyExitCubit = PlayerCubit(
-          FakePlayerController(),
-          playback,
-          itemKey: 'movie:m1',
-          url: 'http://vod',
-          title: 'Dune',
-          kind: MediaKind.movie,
-          playlistId: 'p1',
+        expect(
+          controller.position,
+          Duration.zero,
+          reason:
+              'A finished item must replay from the start, not resume '
+              'at the last seconds',
         );
-        await earlyExitCubit.close(); // never started
-
-        final saved = await playback.progressFor('movie:m1');
-        expect(saved!.positionSec, 2400,
-            reason: 'a zero-position save must not overwrite real progress');
       });
+
+      test('a brief replay of a watched item keeps it watched', () async {
+        // TV log: Previous/Next hopping opened a finished episode for two
+        // seconds and saved 0:01 over its "watched" row.
+        await playback.saveProgress(progressAt(5300));
+        await cubit.start();
+        await controller.seek(const Duration(seconds: 2));
+        await cubit.saveProgressNow();
+        expect((await playback.progressFor('movie:m1'))!.isWatched, isTrue);
+      });
+
+      test('a real rewatch of a watched item saves its position', () async {
+        await playback.saveProgress(progressAt(5300));
+        await cubit.start();
+        await controller.seek(const Duration(minutes: 5));
+        await cubit.saveProgressNow();
+        expect((await playback.progressFor('movie:m1'))!.positionSec, 300);
+      });
+
+      test(
+        'closing before playback begins keeps the existing resume point',
+        () async {
+          // User backs out while the stream is still buffering: the controller
+          // position is still zero. That zero must not clobber the real
+          // resume point saved by an earlier session.
+          await playback.saveProgress(progressAt(2400));
+
+          final earlyExitCubit = PlayerCubit(
+            FakePlayerController(),
+            playback,
+            itemKey: 'movie:m1',
+            url: 'http://vod',
+            title: 'Dune',
+            kind: MediaKind.movie,
+            playlistId: 'p1',
+          );
+          await earlyExitCubit.close(); // never started
+
+          final saved = await playback.progressFor('movie:m1');
+          expect(
+            saved!.positionSec,
+            2400,
+            reason: 'a zero-position save must not overwrite real progress',
+          );
+        },
+      );
     });
 
     test('start() → isPlaying true', () async {
@@ -308,17 +363,132 @@ void main() {
 
     test('skipForward() advances position by 10s', () async {
       await cubit.start();
-      await cubit.skipForward();
-      expect(cubit.state.position, const Duration(seconds: 10));
+      cubit.skipForward();
+      expect(
+        cubit.state.position,
+        const Duration(seconds: 10),
+        reason: 'the target shows at once',
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      expect(controller.position, const Duration(seconds: 10));
     });
 
-    test('toggleCaptions() flips captionsOn', () async {
-      await cubit.start();
-      expect(cubit.state.captionsOn, isFalse);
-      cubit.toggleCaptions();
-      expect(cubit.state.captionsOn, isTrue);
-      cubit.toggleCaptions();
-      expect(cubit.state.captionsOn, isFalse);
+    group('skip presses', () {
+      late PlayerCubit quick;
+
+      setUp(() {
+        quick = PlayerCubit(
+          controller,
+          playback,
+          itemKey: 'movie:m1',
+          url: 'http://x',
+          title: 'Dune',
+          kind: MediaKind.movie,
+          playlistId: 'p1',
+          seekSettle: const Duration(milliseconds: 20),
+        );
+      });
+
+      tearDown(() => quick.close());
+
+      test('rapid presses become one seek to the summed target', () async {
+        await quick.start();
+        quick.skipForward();
+        quick.skipForward();
+        quick.skipForward();
+        expect(quick.state.position, const Duration(seconds: 30));
+        expect(
+          controller.seekCount,
+          0,
+          reason: 'nothing reaches the backend while presses keep coming',
+        );
+
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(controller.seekCount, 1);
+        expect(controller.position, const Duration(seconds: 30));
+      });
+
+      test('backward presses add up and stop at zero', () async {
+        await quick.start();
+        await quick.seekTo(const Duration(seconds: 15));
+        controller.seekCount = 0;
+
+        quick.skipBackward();
+        quick.skipBackward();
+        expect(quick.state.position, Duration.zero);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(controller.seekCount, 1);
+        expect(controller.position, Duration.zero);
+      });
+
+      test('playback ticks do not pull the shown time back mid-skip', () async {
+        await quick.start();
+        quick.skipForward();
+        controller.emitStatusForTesting();
+        await Future<void>.delayed(Duration.zero);
+        expect(quick.state.position, const Duration(seconds: 10));
+      });
+    });
+
+    group('tracks', () {
+      const tracks = [
+        MediaTrack(id: 0, label: 'English'),
+        MediaTrack(id: 1, label: 'العربية'),
+      ];
+
+      PlayerCubit make({bool subtitlesByDefault = false}) => PlayerCubit(
+        controller,
+        playback,
+        itemKey: 'movie:m1',
+        url: 'http://x',
+        title: 'Dune',
+        kind: MediaKind.movie,
+        playlistId: 'p1',
+        subtitlesByDefault: subtitlesByDefault,
+      );
+
+      setUp(() {
+        controller.audioTracks = tracks;
+        controller.subtitleTracks = tracks;
+        controller.activeAudio = 0;
+      });
+
+      test('start lists the stream tracks, subtitles off', () async {
+        final c = make();
+        addTearDown(c.close);
+        await c.start();
+        expect(c.state.audioTracks, tracks);
+        expect(c.state.subtitleTracks, tracks);
+        expect(c.state.activeAudio, 0);
+        expect(c.state.activeSubtitle, isNull);
+      });
+
+      test('subtitles on by default picks the first track', () async {
+        final c = make(subtitlesByDefault: true);
+        addTearDown(c.close);
+        await c.start();
+        expect(c.state.activeSubtitle, 0);
+        expect(controller.activeSubtitle, 0);
+      });
+
+      test('picking tracks reaches the player and survives a reopen', () async {
+        final c = make();
+        addTearDown(c.close);
+        await c.start();
+        c.selectAudio(1);
+        c.selectSubtitle(1);
+        expect(controller.activeAudio, 1);
+        expect(controller.activeSubtitle, 1);
+
+        // The reopened stream starts on its defaults again.
+        controller.activeAudio = 0;
+        controller.activeSubtitle = null;
+        await c.suspendForBackground();
+        await c.resumeFromBackground();
+        expect(controller.activeAudio, 1);
+        expect(controller.activeSubtitle, 1);
+        expect(c.state.activeSubtitle, 1);
+      });
     });
 
     test('kind and playlistId are stored on the cubit', () {
@@ -364,35 +534,50 @@ void main() {
     group('computeStreamBadge()', () {
       test('≥ 1 Mbps → "X.X Mbps" with one decimal', () {
         expect(
-          PlayerCubit.computeStreamBadge(bitRate: 4200000, resolutionBadge: null),
+          PlayerCubit.computeStreamBadge(
+            bitRate: 4200000,
+            resolutionBadge: null,
+          ),
           '4.2 Mbps',
         );
       });
 
       test('exactly 1 000 000 bps → "1.0 Mbps"', () {
         expect(
-          PlayerCubit.computeStreamBadge(bitRate: 1000000, resolutionBadge: null),
+          PlayerCubit.computeStreamBadge(
+            bitRate: 1000000,
+            resolutionBadge: null,
+          ),
           '1.0 Mbps',
         );
       });
 
       test('< 1 Mbps → "X Kbps"', () {
         expect(
-          PlayerCubit.computeStreamBadge(bitRate: 850000, resolutionBadge: null),
+          PlayerCubit.computeStreamBadge(
+            bitRate: 850000,
+            resolutionBadge: null,
+          ),
           '850 Kbps',
         );
       });
 
       test('bitRate == 0 → falls back to resolutionBadge', () {
         expect(
-          PlayerCubit.computeStreamBadge(bitRate: 0, resolutionBadge: '1280×720'),
+          PlayerCubit.computeStreamBadge(
+            bitRate: 0,
+            resolutionBadge: '1280×720',
+          ),
           '1280×720',
         );
       });
 
       test('bitRate == null → falls back to resolutionBadge', () {
         expect(
-          PlayerCubit.computeStreamBadge(bitRate: null, resolutionBadge: '1920×1080'),
+          PlayerCubit.computeStreamBadge(
+            bitRate: null,
+            resolutionBadge: '1920×1080',
+          ),
           '1920×1080',
         );
       });
@@ -407,11 +592,14 @@ void main() {
 
     // ── Integration: streamBadge in cubit state ───────────────────────────────
 
-    test('start() → streamBadge reflects 4.2 Mbps from fake controller', () async {
-      controller.currentBitRate = 4200000;
-      await cubit.start();
-      expect(cubit.state.streamBadge, '4.2 Mbps');
-    });
+    test(
+      'start() → streamBadge reflects 4.2 Mbps from fake controller',
+      () async {
+        controller.currentBitRate = 4200000;
+        await cubit.start();
+        expect(cubit.state.streamBadge, '4.2 Mbps');
+      },
+    );
 
     test('start() with currentBitRate=0 → badge falls back to null (no resolution in fake)', () async {
       controller.currentBitRate = 0;
@@ -420,27 +608,30 @@ void main() {
       expect(cubit.state.streamBadge, isNull);
     });
 
-    test('pollBitrateBadgeForTesting() updates badge on each call', () async {
-      // Start with 2 Mbps
-      controller.currentBitRate = 2000000;
-      await cubit.start();
-      expect(cubit.state.streamBadge, '2.0 Mbps');
+    test(
+      'pollBitrateBadgeForTesting() shows the average of recent samples',
+      () async {
+        // Start with 2 Mbps
+        controller.currentBitRate = 2000000;
+        await cubit.start();
+        expect(cubit.state.streamBadge, '2.0 Mbps');
 
-      // Simulate a timer tick with a different bitrate
-      controller.currentBitRate = 500000;
-      cubit.pollBitrateBadgeForTesting();
-      expect(cubit.state.streamBadge, '500 Kbps');
+        // Simulate a timer tick with a different bitrate
+        controller.currentBitRate = 500000;
+        cubit.pollBitrateBadgeForTesting();
+        expect(cubit.state.streamBadge, '500 Kbps');
 
-      // Another tick — back to high bitrate
-      controller.currentBitRate = 1500000;
-      cubit.pollBitrateBadgeForTesting();
-      expect(cubit.state.streamBadge, '1.5 Mbps');
+        // Another tick: the badge averages the samples, (0.5 + 1.5) / 2.
+        controller.currentBitRate = 1500000;
+        cubit.pollBitrateBadgeForTesting();
+        expect(cubit.state.streamBadge, '1.0 Mbps');
 
-      // bitRate drops to 0 → fallback to resolution (null in fake)
-      controller.currentBitRate = 0;
-      cubit.pollBitrateBadgeForTesting();
-      expect(cubit.state.streamBadge, isNull);
-    });
+        // bitRate drops to 0 → fallback to resolution (null in fake)
+        controller.currentBitRate = 0;
+        cubit.pollBitrateBadgeForTesting();
+        expect(cubit.state.streamBadge, isNull);
+      },
+    );
 
     test('pollBitrateBadgeForTesting() is a no-op after close()', () async {
       controller.currentBitRate = 1000000;
@@ -453,6 +644,55 @@ void main() {
       // Calling the poll after close must not throw even though isClosed==true
       expect(() => cubit.pollBitrateBadgeForTesting(), returnsNormally);
     });
+    group('background', () {
+      test('releases the player and saves the position', () async {
+        await cubit.start();
+        await controller.seek(const Duration(minutes: 5));
+        await cubit.suspendForBackground();
+
+        expect(controller.releaseCount, 1);
+        final saved = await playback.progressFor('movie:m1');
+        expect(saved?.positionSec, 300);
+      });
+
+      test('coming back reopens at the saved position and plays', () async {
+        await cubit.start();
+        await controller.seek(const Duration(minutes: 5));
+        await cubit.suspendForBackground();
+        await cubit.resumeFromBackground();
+        await Future<void>.delayed(Duration.zero);
+
+        expect(controller.initializeCount, 2);
+        expect(controller.position, const Duration(minutes: 5));
+        expect(cubit.state.isPlaying, isTrue);
+      });
+
+      test('a paused video stays paused when coming back', () async {
+        await cubit.start();
+        await controller.seek(const Duration(minutes: 5));
+        await cubit.togglePlayPause();
+        expect(cubit.state.isPlaying, isFalse);
+
+        await cubit.suspendForBackground();
+        await cubit.resumeFromBackground();
+        await Future<void>.delayed(Duration.zero);
+        expect(controller.isPlaying, isFalse);
+      });
+
+      test('resume without a suspend does nothing', () async {
+        await cubit.start();
+        await cubit.resumeFromBackground();
+        expect(controller.initializeCount, 1);
+      });
+
+      test('a second suspend does not release twice', () async {
+        await cubit.start();
+        await cubit.suspendForBackground();
+        await cubit.suspendForBackground();
+        expect(controller.releaseCount, 1);
+      });
+    });
+
     group('loading and failures', () {
       test('start() clears loading once playback produces motion', () async {
         expect(cubit.state.loading, isTrue, reason: 'spinner before start');
@@ -476,6 +716,25 @@ void main() {
         controller.emitStatusForTesting();
         await Future<void>.delayed(Duration.zero);
         expect(cubit.state.loading, isFalse);
+      });
+
+      test('holding after a stall reports how much is loaded', () async {
+        await cubit.start();
+        await Future<void>.delayed(Duration.zero);
+
+        controller.buffering = true;
+        controller.refillLoaded = const Duration(seconds: 12);
+        controller.emitStatusForTesting();
+        await Future<void>.delayed(Duration.zero);
+        expect(cubit.state.loading, isTrue);
+        expect(cubit.state.refillLoadedSec, 12);
+        expect(cubit.state.refillTargetSec, 30);
+
+        controller.buffering = false;
+        controller.refillLoaded = null;
+        controller.emitStatusForTesting();
+        await Future<void>.delayed(Duration.zero);
+        expect(cubit.state.refillLoadedSec, isNull);
       });
 
       test('a deliberate pause does NOT bring the spinner back', () async {
@@ -506,8 +765,9 @@ void main() {
       });
 
       test('start() surfaces a failure instead of throwing', () async {
-        controller.failNextInitializeWith =
-            Exception('SocketException: Failed host lookup');
+        controller.failNextInitializeWith = Exception(
+          'SocketException: Failed host lookup',
+        );
         await expectLater(cubit.start(), completes);
         expect(cubit.state.error, PlaybackFailure.network);
         expect(cubit.state.loading, isFalse);
@@ -525,6 +785,23 @@ void main() {
         expect(controller.initializeCount, 2);
       });
 
+      test('a frozen picture shows the stuck failure; retry reopens', () async {
+        await cubit.start();
+        await Future<void>.delayed(Duration.zero);
+
+        controller.stuck = true;
+        controller.emitStatusForTesting();
+        await Future<void>.delayed(Duration.zero);
+        expect(cubit.state.error, PlaybackFailure.stuck);
+        expect(cubit.state.loading, isFalse);
+
+        controller.stuck = false;
+        await cubit.retry();
+        await Future<void>.delayed(Duration.zero);
+        expect(cubit.state.error, isNull);
+        expect(controller.initializeCount, 2);
+      });
+
       test('retry() without an error is a no-op', () async {
         await cubit.start();
         expect(controller.initializeCount, 1);
@@ -533,18 +810,30 @@ void main() {
       });
 
       test('classifyStartFailure maps provider responses', () {
-        expect(PlayerCubit.classifyStartFailure(Exception('HTTP 403 Forbidden')),
-            PlaybackFailure.refused);
-        expect(PlayerCubit.classifyStartFailure(Exception('401 Unauthorized')),
-            PlaybackFailure.refused);
-        expect(PlayerCubit.classifyStartFailure(Exception('404 Not Found')),
-            PlaybackFailure.unavailable);
-        expect(PlayerCubit.classifyStartFailure(Exception('Connection timed out')),
-            PlaybackFailure.timeout);
-        expect(PlayerCubit.classifyStartFailure(Exception('SocketException')),
-            PlaybackFailure.network);
-        expect(PlayerCubit.classifyStartFailure(Exception('weird backend text')),
-            PlaybackFailure.unknown);
+        expect(
+          PlayerCubit.classifyStartFailure(Exception('HTTP 403 Forbidden')),
+          PlaybackFailure.refused,
+        );
+        expect(
+          PlayerCubit.classifyStartFailure(Exception('401 Unauthorized')),
+          PlaybackFailure.refused,
+        );
+        expect(
+          PlayerCubit.classifyStartFailure(Exception('404 Not Found')),
+          PlaybackFailure.unavailable,
+        );
+        expect(
+          PlayerCubit.classifyStartFailure(Exception('Connection timed out')),
+          PlaybackFailure.timeout,
+        );
+        expect(
+          PlayerCubit.classifyStartFailure(Exception('SocketException')),
+          PlaybackFailure.network,
+        );
+        expect(
+          PlayerCubit.classifyStartFailure(Exception('weird backend text')),
+          PlaybackFailure.unknown,
+        );
       });
     });
   });

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Bundled font family names (declared in pubspec.yaml `flutter > fonts`).
 const _hanken = 'HankenGrotesk';
@@ -22,10 +22,20 @@ TextTheme buildTextTheme({
 }) {
   TextStyle base(double size, FontWeight w, Color c) {
     if (hyperlegible) {
-      return TextStyle(fontFamily: _hyperlegible, fontSize: size, fontWeight: w, color: c);
+      return TextStyle(
+        fontFamily: _hyperlegible,
+        fontSize: size,
+        fontWeight: w,
+        color: c,
+      );
     }
     if (rtl) {
-      return TextStyle(fontFamily: _arabic, fontSize: size, fontWeight: w, color: c);
+      return TextStyle(
+        fontFamily: _arabic,
+        fontSize: size,
+        fontWeight: w,
+        color: c,
+      );
     }
     return TextStyle(
       fontFamily: _hanken,
@@ -42,8 +52,10 @@ TextTheme buildTextTheme({
   // bundled font.
   return TextTheme(
     displayLarge: base(34, FontWeight.w800, fg),
+    displaySmall: base(30, FontWeight.w800, fg),
     headlineMedium: base(24, FontWeight.w800, fg),
     titleLarge: base(18, FontWeight.w700, fg),
+    titleMedium: base(16, FontWeight.w700, fg),
     bodyLarge: base(15, FontWeight.w500, fg),
     bodyMedium: base(14, FontWeight.w500, dim),
     bodySmall: base(14, FontWeight.w500, dim),

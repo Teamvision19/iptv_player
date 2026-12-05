@@ -11,12 +11,9 @@
   "accessibility": "Accessibility",
   "playlists": "Playlists",
   "play": "Play",
-  "myList": "My List",
   "noSynopsis": "No synopsis available.",
   "noEpisodes": "No episodes available for this series.",
-  "addToMyList": "Add to My List",
-  "removeFromMyList": "Remove from My List",
-  "favoritesEmptyHint": "Items you add to My List will appear here.",
+  "favoritesEmptyHint": "Movies and series you add to Favorites appear here.",
   "moreInfo": "More Info",
   "back": "Back",
   "synopsis": "Synopsis",
@@ -24,24 +21,12 @@
   "language": "Language",
   "highContrast": "High contrast",
   "reduceMotion": "Reduce motion",
-  "colorblindSafe": "Colorblind-safe palette",
   "highLegibilityFont": "High-legibility font",
   "textSize": "Text size",
   "sizeDefault": "Default",
   "sizeLarge": "Large",
   "sizeLarger": "Larger",
-  "captionsLabel": "Captions",
-  "captionSize": "Caption size",
-  "captionSizeSmall": "Small",
-  "captionSizeMedium": "Medium",
-  "captionBackground": "Background",
-  "bgNone": "None",
-  "bgLight": "Light",
-  "bgSolid": "Solid",
-  "captionColor": "Color",
-  "colorWhite": "White",
-  "colorYellow": "Yellow",
-  "colorCyan": "Cyan",
+  "captionsLabel": "Subtitles",
   "complianceNote": "IPTV Player hosts no content. All channels and media come from playlists you provide.",
   "getStarted": "Get Started",
   "tagline": "Your playlists. Your content. Beautifully organized.",
@@ -62,6 +47,7 @@
   "playbackFailedRefused": "The provider refused this stream. Your subscription may not cover it, or too many devices are connected.",
   "playbackFailedTimeout": "The stream did not respond in time.",
   "playbackFailedUnknown": "This stream could not be played.",
+  "playbackFailedStuck": "The TV's video decoder stopped responding. Try again; if the picture stays black, restart the app.",
   "cast": "Cast",
   "director": "Director",
   "genre": "Genre",
@@ -107,6 +93,10 @@
       }
     }
   },
+  "watchAgain": "Watch again",
+  "@watchAgain": {
+    "description": "Series Play button once every episode was watched; starts over from the first episode."
+  },
   "resumeSeasonEpisode": "Resume S{season}E{episode}",
   "@resumeSeasonEpisode": {
     "placeholders": {
@@ -129,5 +119,97 @@
   "importErrorTimeout": "The server took too long to respond. Check your connection and try again.",
   "importErrorCredentials": "The server rejected your username or password.",
   "importErrorUnknown": "Could not import the playlist.",
-  "importErrorDetails": "Details are in Settings → View logs."
+  "importErrorDetails": "Details are in Settings → View logs.",
+  "watched": "Watched",
+  "timeLeft": "{time} left",
+  "@timeLeft": {
+    "description": "Time remaining in a partly watched item, e.g. '38m left'.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "durationHoursMinutes": "{hours}h {minutes}m",
+  "@durationHoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "durationMinutes": "{minutes}m",
+  "@durationMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "recentGroups": "Recent",
+  "@recentGroups": {
+    "description": "Heading over the categories the user opened most recently, in the category sidebar."
+  },
+  "loadingAhead": "Loading ahead {loaded} / {target} s",
+  "@loadingAhead": {
+    "description": "Under the spinner while playback waits after a stall until enough video is loaded ahead.",
+    "placeholders": {
+      "loaded": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "mute": "Mute",
+  "unmute": "Unmute",
+  "subtitles": "Subtitles",
+  "subtitlesOff": "Off",
+  "trackNumber": "Track {number}",
+  "@trackNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "subtitlesWhenAvailable": "Show subtitles when a video has them",
+  "continueWatching": "Continue Watching",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "liveBadge": "LIVE",
+  "itemUnavailable": "This is no longer available.",
+  "cancel": "Cancel",
+  "removeFromContinueWatching": "Remove from Continue Watching",
+  "playlistActions": "Playlist options",
+  "refreshNow": "Refresh now",
+  "deletePlaylist": "Delete playlist",
+  "deletePlaylistTitle": "Delete {name}?",
+  "@deletePlaylistTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deletePlaylistBody": "Its channels, movies, series, progress and favorites are removed from this device.",
+  "updating": "Updating…",
+  "updateFailed": "Couldn't update. Check the connection and try again.",
+  "typeXtream": "Xtream Codes",
+  "typeM3u": "M3U playlist",
+  "typeUpload": "Uploaded file",
+  "resumeWithTimeLeft": "Resume · {time}",
+  "@resumeWithTimeLeft": {
+    "description": "Movie Play button when partly watched, e.g. 'Resume · 38m left'.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "resume": "Resume"
 }

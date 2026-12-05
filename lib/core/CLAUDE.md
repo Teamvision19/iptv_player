@@ -60,7 +60,8 @@ wang-bin/fvp#374 investigation, kept for player diagnostics — it is the only d
   `entries` (id/label/count), `selectedId`, and `pinnedCount` (where the separator between
   "categories you use" and the provider's list goes). Owns `CategorySidebar.width`.
 - **`SectionAppBar`** — the header every main tab uses, so the title does not move
-  between tabs.
+  between tabs. `location` adds the open category after a chevron (wide
+  Movies/Series/Live): the 180 px sidebar truncates long provider names.
 - **`LoadingState` / `EmptyState`** (`status_views.dart`) — use these instead of inlining
   a `CircularProgressIndicator` or a centred `Text`; the inlined ones drifted (one screen
   span in stock Material purple).
@@ -86,7 +87,8 @@ removed; read `context.palette` in the widget that needs it.
 ## a11y/ — Accessibility
 
 `AccessibilitySettings` (freezed) holds: `textScale`, `reduceMotion`, `highContrast`,
-`colorblindSafe`, `hyperlegibleFont`, captions (on/size/bgOpacity/color). Persisted by
+`colorblindSafe` (unused, kept so saved settings load), `hyperlegibleFont`, captions (on;
+size/bgOpacity/color unused since MDK draws subtitles). Persisted by
 `AccessibilityCubit`. `FocusableButton` reads `reduceMotion` from the cubit itself — do not
 thread it through call sites.
 

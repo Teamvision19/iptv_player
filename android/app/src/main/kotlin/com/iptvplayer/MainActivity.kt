@@ -1,8 +1,11 @@
 package com.iptvplayer
 
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.system.Os
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -13,14 +16,19 @@ class MainActivity : FlutterActivity() {
         // Must run before the Flutter engine loads libfvp/libmdk, hence before
         // super.onCreate(). Remove once fvp/mdk handle this upstream.
         Os.setenv("EGL_SDR_DEPTH", "8", true)
-        // fvp platform view: MediaCodec renders decoded frames straight into
-        // the SurfaceView (no GL renderer, no EGL) — the only path that plays
-        // 4K on this TV (24.01fps at 4K24, 56fps at 4K60 vs ~22fps through
-        // GL; benchmarked 2026-07-19, fvp#379). The pinned fvp fork makes the
-        // final per-video call: HDR/10-bit content goes back to the GL path,
-        // because non-tunneled HDR output wedges the Realtek decoder.
-        // Inert for media_kit and for the texture path.
-        Os.setenv("FVP_DIRECT_SURFACE", "1", true)
         super.onCreate(savedInstanceState)
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "iptv_player/device")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "isTv" -> result.success(
+                        packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+                    )
+                    else -> result.notImplemented()
+                }
+            }
     }
 }

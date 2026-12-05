@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -42,22 +43,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get play => 'Play';
 
   @override
-  String get myList => 'My List';
-
-  @override
   String get noSynopsis => 'No synopsis available.';
 
   @override
   String get noEpisodes => 'No episodes available for this series.';
 
   @override
-  String get addToMyList => 'Add to My List';
-
-  @override
-  String get removeFromMyList => 'Remove from My List';
-
-  @override
-  String get favoritesEmptyHint => 'Items you add to My List will appear here.';
+  String get favoritesEmptyHint =>
+      'Movies and series you add to Favorites appear here.';
 
   @override
   String get moreInfo => 'More Info';
@@ -81,9 +74,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reduceMotion => 'Reduce motion';
 
   @override
-  String get colorblindSafe => 'Colorblind-safe palette';
-
-  @override
   String get highLegibilityFont => 'High-legibility font';
 
   @override
@@ -99,40 +89,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sizeLarger => 'Larger';
 
   @override
-  String get captionsLabel => 'Captions';
-
-  @override
-  String get captionSize => 'Caption size';
-
-  @override
-  String get captionSizeSmall => 'Small';
-
-  @override
-  String get captionSizeMedium => 'Medium';
-
-  @override
-  String get captionBackground => 'Background';
-
-  @override
-  String get bgNone => 'None';
-
-  @override
-  String get bgLight => 'Light';
-
-  @override
-  String get bgSolid => 'Solid';
-
-  @override
-  String get captionColor => 'Color';
-
-  @override
-  String get colorWhite => 'White';
-
-  @override
-  String get colorYellow => 'Yellow';
-
-  @override
-  String get colorCyan => 'Cyan';
+  String get captionsLabel => 'Subtitles';
 
   @override
   String get complianceNote =>
@@ -199,6 +156,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackFailedUnknown => 'This stream could not be played.';
 
   @override
+  String get playbackFailedStuck =>
+      'The TV\'s video decoder stopped responding. Try again; if the picture stays black, restart the app.';
+
+  @override
   String get cast => 'Cast';
 
   @override
@@ -259,6 +220,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get watchAgain => 'Watch again';
+
+  @override
   String resumeSeasonEpisode(int season, int episode) {
     return 'Resume S${season}E$episode';
   }
@@ -302,4 +266,113 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importErrorDetails => 'Details are in Settings → View logs.';
+
+  @override
+  String get watched => 'Watched';
+
+  @override
+  String timeLeft(String time) {
+    return '$time left';
+  }
+
+  @override
+  String durationHoursMinutes(int hours, int minutes) {
+    return '${hours}h ${minutes}m';
+  }
+
+  @override
+  String durationMinutes(int minutes) {
+    return '${minutes}m';
+  }
+
+  @override
+  String get recentGroups => 'Recent';
+
+  @override
+  String loadingAhead(int loaded, int target) {
+    return 'Loading ahead $loaded / $target s';
+  }
+
+  @override
+  String get mute => 'Mute';
+
+  @override
+  String get unmute => 'Unmute';
+
+  @override
+  String get subtitles => 'Subtitles';
+
+  @override
+  String get subtitlesOff => 'Off';
+
+  @override
+  String trackNumber(int number) {
+    return 'Track $number';
+  }
+
+  @override
+  String get subtitlesWhenAvailable => 'Show subtitles when a video has them';
+
+  @override
+  String get continueWatching => 'Continue Watching';
+
+  @override
+  String get showPassword => 'Show password';
+
+  @override
+  String get hidePassword => 'Hide password';
+
+  @override
+  String get liveBadge => 'LIVE';
+
+  @override
+  String get itemUnavailable => 'This is no longer available.';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get removeFromContinueWatching => 'Remove from Continue Watching';
+
+  @override
+  String get playlistActions => 'Playlist options';
+
+  @override
+  String get refreshNow => 'Refresh now';
+
+  @override
+  String get deletePlaylist => 'Delete playlist';
+
+  @override
+  String deletePlaylistTitle(String name) {
+    return 'Delete $name?';
+  }
+
+  @override
+  String get deletePlaylistBody =>
+      'Its channels, movies, series, progress and favorites are removed from this device.';
+
+  @override
+  String get updating => 'Updating…';
+
+  @override
+  String get updateFailed =>
+      'Couldn\'t update. Check the connection and try again.';
+
+  @override
+  String get typeXtream => 'Xtream Codes';
+
+  @override
+  String get typeM3u => 'M3U playlist';
+
+  @override
+  String get typeUpload => 'Uploaded file';
+
+  @override
+  String resumeWithTimeLeft(String time) {
+    return 'Resume · $time';
+  }
+
+  @override
+  String get resume => 'Resume';
 }

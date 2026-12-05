@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iptv_player/core/di/injection.dart';
 import 'package:iptv_player/core/theme/app_palette.dart';
@@ -33,9 +33,9 @@ void main() {
 
   tearDown(() async => sl.reset());
 
-  testWidgets(
-      'PlaylistsScreen has at least one autofocused FocusableButton',
-      (tester) async {
+  testWidgets('PlaylistsScreen has at least one autofocused FocusableButton', (
+    tester,
+  ) async {
     await tester.pumpWidget(_buildTestApp());
     await tester.pumpAndSettle();
 
@@ -44,5 +44,35 @@ void main() {
       skipOffstage: false,
     );
     expect(autofocused, findsAtLeastNWidgets(1));
+  });
+
+  testWidgets('⋮ opens options; Delete asks first and Cancel keeps it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_buildTestApp());
+    await tester.pumpAndSettle();
+    final name = find.text('My Playlist');
+    expect(name, findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Refresh now'), findsOneWidget);
+    await tester.tap(find.text('Delete playlist'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delete My Playlist?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(name, findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete playlist'));
+    await tester.pumpAndSettle();
+    // The confirm button is the second "Delete playlist" (dialog title is
+    // "Delete …?", the options dialog is closed).
+    await tester.tap(find.text('Delete playlist').last);
+    await tester.pumpAndSettle();
+    expect(name, findsNothing);
   });
 }

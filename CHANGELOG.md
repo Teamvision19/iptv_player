@@ -7,7 +7,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Posters and episodes show the time left; finished ones are marked Watched.
+- Live TV, Movies and Series list your recent groups at the top.
+- The top bar shows the full name of the open category, which the side list
+  cuts short.
+- Pick subtitles and the audio language in the player, when a video has them.
+  Subtitles start off; Settings has one switch to show them when available.
+- Each playlist has a ⋮ menu: Refresh now, or Delete playlist.
+- Hold OK on a Continue Watching card to remove it.
+- A half-watched movie's button says "Resume · 1h 45m left".
+- The Home banner features a different movie each day.
+
+### Changed
+- On Android the player has no on-screen volume; use the remote.
+- "My List" is now called Favorites, with a heart, like everywhere else.
+- On a TV, posters show a heart only for favorites.
+- Home shows up to 30 movies and 30 series; the full lists are in their tabs.
+
+### Removed
+- The "HD" badge on every stream, which did not reflect the real quality.
+- The colorblind-safe switch and caption style settings, which had no effect.
+
 ### Fixed
+- Play on the Home banner starts the movie instead of opening its details.
+- The Home banner title and the Synopsis heading use the app's font and size.
+- Continue Watching no longer lists items removed from the playlist.
+- Deleting a playlist also removes its channels, movies, series and progress.
+- In Arabic, labels that stayed in English are translated.
+- Movie and series titles no longer overflow their poster on a TV.
+- Sound no longer drops out on the TV.
+- Resuming no longer starts on a black screen.
+- Play picks the episode after the last one you watched; finished shows say Watch again.
+- Closing a video no longer freezes the TV.
+- **Videos no longer turn black after the TV wakes from standby.** A video left
+  open when the TV went to sleep could jam the TV's video decoder, and every
+  video after it stayed black while the TV slowed down. The player now stops
+  when you leave the app or the TV sleeps, and picks up where you were when you
+  come back. If the picture does freeze, the player says so and offers Retry.
+- On a slow connection, movies and episodes no longer freeze every few seconds:
+  after a stall they load 30 seconds ahead first, and show how far along that is.
+- M3U playlists import from the typed URL, with their groups.
+- In Arabic, screens with a top bar and dialogs open instead of failing.
+- A video no longer stops and restarts in a loop when its buffer is already full.
 - **The remote no longer gets stuck in the player on the first or last episode.**
   With no previous (or next) button, pressing right or left from play/pause made
   the highlight vanish and every button stop responding until the controls

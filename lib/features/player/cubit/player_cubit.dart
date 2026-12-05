@@ -24,6 +24,10 @@ enum PlaybackFailure {
   /// No answer in time.
   timeout,
 
+  /// Playback started, then the picture froze: the TV's video decoder
+  /// stopped answering.
+  stuck,
+
   /// Anything else — the backend failed for a reason we cannot classify.
   unknown,
 }
@@ -33,7 +37,12 @@ class PlayerUiState extends Equatable {
   final bool isPlaying;
   final Duration position;
   final Duration duration;
-  final bool captionsOn;
+  final List<MediaTrack> audioTracks;
+  final List<MediaTrack> subtitleTracks;
+  final int? activeAudio;
+
+  /// Showing subtitle track; null when subtitles are off.
+  final int? activeSubtitle;
   final bool showControls;
   final double volume;
   final bool muted;
@@ -43,6 +52,11 @@ class PlayerUiState extends Equatable {
   /// spinner. Distinct from [isPlaying] false, which is a deliberate pause.
   final bool loading;
 
+  /// Seconds loaded ahead while holding after a stall, out of
+  /// [refillTargetSec]; null when not holding.
+  final int? refillLoadedSec;
+  final int refillTargetSec;
+
   /// Playback could not start. When set, the screen shows the reason and a
   /// retry instead of a black rectangle.
   final PlaybackFailure? error;
@@ -51,12 +65,17 @@ class PlayerUiState extends Equatable {
     this.isPlaying = false,
     this.position = Duration.zero,
     this.duration = Duration.zero,
-    this.captionsOn = false,
+    this.audioTracks = const [],
+    this.subtitleTracks = const [],
+    this.activeAudio,
+    this.activeSubtitle,
     this.showControls = true,
     this.volume = 1.0,
     this.muted = false,
     this.streamBadge,
     this.loading = true,
+    this.refillLoadedSec,
+    this.refillTargetSec = 0,
     this.error,
   });
 
@@ -69,7 +88,11 @@ class PlayerUiState extends Equatable {
     bool? isPlaying,
     Duration? position,
     Duration? duration,
-    bool? captionsOn,
+    List<MediaTrack>? audioTracks,
+    List<MediaTrack>? subtitleTracks,
+    int? activeAudio,
+    // ignore: library_private_types_in_public_api
+    Object? activeSubtitle = _unset,
     bool? showControls,
     double? volume,
     bool? muted,
@@ -77,12 +100,20 @@ class PlayerUiState extends Equatable {
     Object? streamBadge = _unset,
     bool? loading,
     // ignore: library_private_types_in_public_api
+    Object? refillLoadedSec = _unset,
+    int? refillTargetSec,
+    // ignore: library_private_types_in_public_api
     Object? error = _unset,
   }) => PlayerUiState(
     isPlaying: isPlaying ?? this.isPlaying,
     position: position ?? this.position,
     duration: duration ?? this.duration,
-    captionsOn: captionsOn ?? this.captionsOn,
+    audioTracks: audioTracks ?? this.audioTracks,
+    subtitleTracks: subtitleTracks ?? this.subtitleTracks,
+    activeAudio: activeAudio ?? this.activeAudio,
+    activeSubtitle: identical(activeSubtitle, _unset)
+        ? this.activeSubtitle
+        : activeSubtitle as int?,
     showControls: showControls ?? this.showControls,
     volume: volume ?? this.volume,
     muted: muted ?? this.muted,
@@ -90,6 +121,10 @@ class PlayerUiState extends Equatable {
         ? this.streamBadge
         : streamBadge as String?,
     loading: loading ?? this.loading,
+    refillLoadedSec: identical(refillLoadedSec, _unset)
+        ? this.refillLoadedSec
+        : refillLoadedSec as int?,
+    refillTargetSec: refillTargetSec ?? this.refillTargetSec,
     error: identical(error, _unset) ? this.error : error as PlaybackFailure?,
   );
 
@@ -98,12 +133,17 @@ class PlayerUiState extends Equatable {
     isPlaying,
     position,
     duration,
-    captionsOn,
+    audioTracks,
+    subtitleTracks,
+    activeAudio,
+    activeSubtitle,
     showControls,
     volume,
     muted,
     streamBadge,
     loading,
+    refillLoadedSec,
+    refillTargetSec,
     error,
   ];
 }
@@ -138,6 +178,13 @@ class PlayerCubit extends Cubit<PlayerUiState> {
   /// alone loses the position — we checkpoint periodically instead.
   static const progressSaveInterval = Duration(seconds: 10);
 
+  /// A finished item replays from the start; its "watched" row is only
+  /// overwritten once the replay gets this far. Hopping through an episode
+  /// with Previous/Next otherwise turned it back into "unfinished at 0:01".
+  static const rewatchCommitAfter = Duration(minutes: 1);
+
+  bool _replayingWatched = false;
+
   PlayerCubit(
     this._controller,
     this._playback, {
@@ -148,11 +195,20 @@ class PlayerCubit extends Cubit<PlayerUiState> {
     required this.kind,
     required this.playlistId,
     this.recentKey,
+    this.subtitlesByDefault = false,
+    this.seekSettle = const Duration(milliseconds: 600),
   }) : super(const PlayerUiState());
+
+  /// How long skip presses must pause before the seek is sent.
+  final Duration seekSettle;
 
   /// Browsable key recorded in "recently viewed" (e.g. `series:<id>` for an
   /// episode). Falls back to [itemKey] when null (movies/channels).
   final String? recentKey;
+
+  /// Turn on the first subtitle track when the stream has one: the user's
+  /// last choice, kept in the accessibility settings.
+  final bool subtitlesByDefault;
 
   /// Whether this is a live channel (not resumable VOD).
   bool get isLive => kind == MediaKind.channel;
@@ -212,19 +268,64 @@ class PlayerCubit extends Cubit<PlayerUiState> {
   /// torn down first; otherwise every retry would add another.
   Future<void> retry() async {
     if (isClosed || state.error == null) return;
-    await _statusSub?.cancel();
-    _statusSub = null;
-    _bitrateTimer?.cancel();
-    _bitrateTimer = null;
-    _progressTimer?.cancel();
-    _progressTimer = null;
+    await _endSession();
     _started = false;
     emit(state.copyWith(loading: true, error: null, showControls: true));
     await start();
   }
 
+  Future<void> _endSession() async {
+    _bitrateTimer?.cancel();
+    _bitrateTimer = null;
+    _progressTimer?.cancel();
+    _progressTimer = null;
+    final sub = _statusSub;
+    _statusSub = null;
+    await sub?.cancel();
+  }
+
+  /// Bumped when the app goes to the background, so a [start] still opening
+  /// the stream stops instead of playing on a released player.
+  int _session = 0;
+  bool _suspended = false;
+  bool _resumePlaying = true;
+
+  /// Frees the player when the app leaves the screen (Home, TV standby).
+  ///
+  /// A decoder left open while Android freezes the app and the TV deep-sleeps
+  /// jams, can never be freed, and blacks out every video after it (TV
+  /// 2026-12-04). [resumeFromBackground] opens the stream again.
+  Future<void> suspendForBackground() async {
+    if (isClosed || _suspended) return;
+    _suspended = true;
+    _session++;
+    _resumePlaying = state.isPlaying || !_started;
+    _seekTimer?.cancel();
+    _seekTarget = null;
+    await _saveProgress();
+    appLog.info('app in background: releasing player for $itemKey');
+    await _controller.release();
+    await _endSession();
+  }
+
+  /// Reopens the stream after [suspendForBackground]: VOD at the saved
+  /// position, live at the live edge. Stays paused if it was paused.
+  Future<void> resumeFromBackground() async {
+    if (isClosed || !_suspended) return;
+    _suspended = false;
+    _started = false;
+    emit(state.copyWith(loading: true, error: null, showControls: true));
+    appLog.info('app back: reopening $itemKey');
+    final session = _session;
+    await start();
+    if (!_resumePlaying && session == _session && !isClosed) {
+      await _controller.pause();
+    }
+  }
+
   /// Initializes the player (resuming from saved progress) and starts.
   Future<void> start() async {
+    final session = _session;
     // An empty URL means a screen built the route without one (favorites did
     // this for movies). The backend answers with "invalid or unsupported
     // media", which reads like a dead stream — name it for what it is.
@@ -240,6 +341,7 @@ class PlayerCubit extends Cubit<PlayerUiState> {
     Duration? startAt;
     if (!isLive) {
       final progress = await _playback.progressFor(itemKey);
+      _replayingWatched = progress?.isWatched ?? false;
       if (progress != null && !progress.isWatched && progress.positionSec > 0) {
         startAt = Duration(seconds: progress.positionSec);
       }
@@ -252,10 +354,14 @@ class PlayerCubit extends Cubit<PlayerUiState> {
       'controller=${_controller.runtimeType} url=${scrubUrl(url)}',
     );
 
+    if (session != _session || isClosed) return;
     try {
       await _controller.initialize(url, startAt: startAt);
+      if (session != _session || isClosed) return;
+      _applyTracks();
       await _controller.play();
     } catch (e, st) {
+      if (session != _session) return;
       // Surfaced on screen rather than rethrown: an unhandled error here left
       // the player showing a black rectangle with no explanation.
       appLog.handle(e, st, 'player start failed for $itemKey');
@@ -277,23 +383,29 @@ class PlayerCubit extends Cubit<PlayerUiState> {
     // player setup never blocks on the platform channel.
     unawaited(WakelockPlus.enable().catchError((_) {}));
 
+    if (session != _session || isClosed) return;
     _statusSub = _controller.status.listen((s) {
       if (isClosed) return;
+      if (s.stuck) {
+        if (state.error == null) {
+          emit(state.copyWith(loading: false, error: PlaybackFailure.stuck));
+        }
+        return;
+      }
       if (s.isPlaying || s.position > Duration.zero) _started = true;
       final wasPlaying = state.isPlaying;
       emit(
         state.copyWith(
           isPlaying: s.isPlaying,
-          position: s.position,
+          position: _seekTarget ?? s.position,
           duration: s.duration,
           // Spinner while the backend re-buffers, and until playback has
           // actually begun — opening a stream can take seconds on a TV, and a
           // deliberate pause later must not bring the spinner back.
           loading: s.buffering || !_started,
-          streamBadge: computeStreamBadge(
-            bitRate: _controller.currentBitRate,
-            resolutionBadge: _controller.streamBadge,
-          ),
+          refillLoadedSec: s.refillLoaded?.inSeconds,
+          refillTargetSec: s.refillTarget.inSeconds,
+          streamBadge: _streamBadge(),
         ),
       );
       // React only to actual play/pause transitions — not every position tick,
@@ -338,10 +450,7 @@ class PlayerCubit extends Cubit<PlayerUiState> {
         position: _controller.position,
         duration: _controller.duration,
         loading: !_started,
-        streamBadge: computeStreamBadge(
-          bitRate: _controller.currentBitRate,
-          resolutionBadge: _controller.streamBadge,
-        ),
+        streamBadge: _streamBadge(),
       ),
     );
 
@@ -380,12 +489,27 @@ class PlayerCubit extends Cubit<PlayerUiState> {
   /// needing to control a real [Timer].
   void _tickBitrate() {
     if (isClosed) return;
-    final badge = computeStreamBadge(
-      bitRate: _controller.currentBitRate,
-      resolutionBadge: _controller.streamBadge,
-    );
-    emit(state.copyWith(streamBadge: badge));
+    final b = _controller.currentBitRate;
+    if (b == null || b <= 0) {
+      _bitrateSamples.clear();
+    } else {
+      _bitrateSamples.add(b);
+      if (_bitrateSamples.length > bitrateWindow) _bitrateSamples.removeAt(0);
+    }
+    emit(state.copyWith(streamBadge: _streamBadge()));
   }
+
+  /// The instantaneous rate swings from 0 to several Mbps between reads, too
+  /// fast to read; the badge shows the average of the last 30 s instead.
+  static const bitrateWindow = 15;
+  final _bitrateSamples = <int>[];
+
+  String? _streamBadge() => computeStreamBadge(
+    bitRate: _bitrateSamples.isEmpty
+        ? _controller.currentBitRate
+        : _bitrateSamples.reduce((a, b) => a + b) ~/ _bitrateSamples.length,
+    resolutionBadge: _controller.streamBadge,
+  );
 
   // ignore: invalid_annotation_target
   /// Triggers one poll tick — **for testing only**.
@@ -402,25 +526,78 @@ class PlayerCubit extends Cubit<PlayerUiState> {
   }
 
   /// Skips forward 10 seconds, clamped to duration.
-  Future<void> skipForward() async {
-    final target = _controller.position + const Duration(seconds: 10);
-    final clamped =
-        _controller.duration > Duration.zero && target > _controller.duration
-        ? _controller.duration
-        : target;
-    await _controller.seek(clamped);
-  }
+  void skipForward() => _queueSkip(const Duration(seconds: 10));
 
   /// Skips backward 10 seconds, clamped to zero.
-  Future<void> skipBackward() async {
-    final target = _controller.position - const Duration(seconds: 10);
-    final clamped = target < Duration.zero ? Duration.zero : target;
-    await _controller.seek(clamped);
+  void skipBackward() => _queueSkip(const Duration(seconds: -10));
+
+  Duration? _seekTarget;
+  Timer? _seekTimer;
+
+  /// Presses add up into one target, shown at once, and a single seek goes
+  /// out once they pause for [seekSettle]. Five quick presses used to be five
+  /// overlapping seeks, after which the TV's decoder delivered no frames
+  /// while audio played on (Nov 14 2026).
+  void _queueSkip(Duration delta) {
+    var target = (_seekTarget ?? _controller.position) + delta;
+    final duration = _controller.duration;
+    if (target < Duration.zero) target = Duration.zero;
+    if (duration > Duration.zero && target > duration) target = duration;
+    _seekTarget = target;
+    emit(state.copyWith(position: target));
+    _seekTimer?.cancel();
+    _seekTimer = Timer(seekSettle, _commitSkip);
+  }
+
+  Future<void> _commitSkip() async {
+    final target = _seekTarget;
+    if (target == null || isClosed) return;
+    try {
+      await _controller.seek(target);
+    } catch (e) {
+      appLog.error('seek to ${target.inSeconds}s failed: $e');
+    } finally {
+      if (_seekTarget == target) _seekTarget = null;
+    }
   }
 
   /// Toggles caption display on/off.
-  void toggleCaptions() {
-    emit(state.copyWith(captionsOn: !state.captionsOn));
+  /// Set once the user picks a track, so a reopen (back from the
+  /// background, retry) keeps their choice.
+  bool _tracksChosen = false;
+
+  void _applyTracks() {
+    final subs = _controller.subtitleTracks;
+    final audio = _controller.audioTracks;
+    if (_tracksChosen) {
+      final a = state.activeAudio;
+      if (a != null && a < audio.length) _controller.selectAudio(a);
+      final sub = state.activeSubtitle;
+      if (sub != null && sub < subs.length) _controller.selectSubtitle(sub);
+    } else if (subtitlesByDefault && subs.isNotEmpty) {
+      _controller.selectSubtitle(subs.first.id);
+    }
+    emit(
+      state.copyWith(
+        audioTracks: audio,
+        subtitleTracks: subs,
+        activeAudio: _controller.activeAudio,
+        activeSubtitle: _controller.activeSubtitle,
+      ),
+    );
+  }
+
+  void selectAudio(int id) {
+    _tracksChosen = true;
+    _controller.selectAudio(id);
+    emit(state.copyWith(activeAudio: id));
+  }
+
+  /// Shows subtitle track [id], or turns subtitles off when null.
+  void selectSubtitle(int? id) {
+    _tracksChosen = true;
+    _controller.selectSubtitle(id);
+    emit(state.copyWith(activeSubtitle: id));
   }
 
   /// Sets the playback volume, clamped to [0.0, 1.0].
@@ -450,6 +627,8 @@ class PlayerCubit extends Cubit<PlayerUiState> {
 
   /// Seeks to the given position.
   Future<void> seekTo(Duration position) async {
+    _seekTimer?.cancel();
+    _seekTarget = null;
     await _controller.seek(position);
   }
 
@@ -471,6 +650,7 @@ class PlayerCubit extends Cubit<PlayerUiState> {
     // buffering, before the resume seek has landed. Applies to the periodic
     // tick, the app-background save, and close() alike.
     if (_controller.position <= Duration.zero) return;
+    if (_replayingWatched && _controller.position < rewatchCommitAfter) return;
     await _playback.saveProgress(
       WatchProgress(
         itemKey: itemKey,
@@ -485,6 +665,7 @@ class PlayerCubit extends Cubit<PlayerUiState> {
 
   @override
   Future<void> close() async {
+    _seekTimer?.cancel();
     _bitrateTimer?.cancel();
     _bitrateTimer = null;
     _controlsTimer?.cancel();
