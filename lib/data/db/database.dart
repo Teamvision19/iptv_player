@@ -58,6 +58,7 @@ class AppDatabase extends _$AppDatabase {
   Future<List<PlaylistRow>> getPlaylists() => select(playlists).get();
   Future<void> upsertPlaylist(PlaylistsCompanion p) =>
       into(playlists).insertOnConflictUpdate(p);
+
   /// Deletes a playlist with everything imported or saved for it, so a
   /// removed provider leaves no rows behind. TV-guide rows are keyed by
   /// channel, not playlist, and stay.
@@ -68,23 +69,27 @@ class AppDatabase extends _$AppDatabase {
     final seasonIds = selectOnly(seasons)
       ..addColumns([seasons.id])
       ..where(seasons.seriesId.isInQuery(seriesIds));
-    await (delete(episodes)..where((t) => t.seasonId.isInQuery(seasonIds)))
-        .go();
-    await (delete(seasons)..where((t) => t.seriesId.isInQuery(seriesIds)))
-        .go();
+    await (delete(
+      episodes,
+    )..where((t) => t.seasonId.isInQuery(seasonIds))).go();
+    await (delete(seasons)..where((t) => t.seriesId.isInQuery(seriesIds))).go();
     await (delete(seriesItems)..where((t) => t.playlistId.equals(id))).go();
     await (delete(vodItems)..where((t) => t.playlistId.equals(id))).go();
     await (delete(channels)..where((t) => t.playlistId.equals(id))).go();
     await (delete(categories)..where((t) => t.playlistId.equals(id))).go();
-    await (delete(categoryUsageRows)..where((t) => t.playlistId.equals(id)))
-        .go();
-    await (delete(recentlyViewedRows)..where((t) => t.playlistId.equals(id)))
-        .go();
-    await (delete(watchProgressRows)..where((t) => t.playlistId.equals(id)))
-        .go();
+    await (delete(
+      categoryUsageRows,
+    )..where((t) => t.playlistId.equals(id))).go();
+    await (delete(
+      recentlyViewedRows,
+    )..where((t) => t.playlistId.equals(id))).go();
+    await (delete(
+      watchProgressRows,
+    )..where((t) => t.playlistId.equals(id))).go();
     await (delete(favorites)..where((t) => t.playlistId.equals(id))).go();
-    await (delete(xtreamCredentials)..where((t) => t.playlistId.equals(id)))
-        .go();
+    await (delete(
+      xtreamCredentials,
+    )..where((t) => t.playlistId.equals(id))).go();
     await (delete(playlists)..where((t) => t.id.equals(id))).go();
   });
 
