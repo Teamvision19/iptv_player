@@ -66,8 +66,7 @@ class ImportCubit extends Cubit<ImportState> {
   final ContentRepository _content;
   final CredentialStore _credentials;
 
-  static const String _supabaseUrl =
-      'https://supabase.co';
+  static const String _projectId = 'kniqdtosmliiuxekwtpl';
   static const String _supabaseKey =
       'sb_publishable_Et0xW5FaUMXH3jHy1FoxzA_-4uUq21D';
 
@@ -84,18 +83,24 @@ class ImportCubit extends Cubit<ImportState> {
   Future<String?> _fetchDnsFromSupabase() async {
     final client = HttpClient();
     try {
-      final request = await client.getUrl(Uri.parse(_supabaseUrl));
+      final uri = Uri.https(
+        '$_projectId.supabase.co',
+        '/rest/v1/configuracao',
+        {'select': 'dns_url'},
+      );
+      final request = await client.getUrl(uri);
       request.headers.set('apikey', _supabaseKey);
       request.headers.set('Authorization', 'Bearer $_supabaseKey');
       final response = await request.close();
+      final body = await response.transform(utf8.decoder).join();
       if (response.statusCode == 200) {
-        final body = await response.transform(utf8.decoder).join();
         final data = jsonDecode(body) as List<dynamic>;
         if (data.isNotEmpty && data[0]['dns_url'] != null) {
           return data[0]['dns_url'].toString().trim();
         }
+        throw Exception('Tabela configuracao vazia no Supabase');
       }
-      return null;
+      throw Exception('Erro Supabase (${response.statusCode}): $body');
     } finally {
       client.close();
     }
