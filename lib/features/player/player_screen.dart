@@ -28,12 +28,11 @@ class _LivePill extends StatelessWidget {
         color: context.palette.live,
         borderRadius: BorderRadius.circular(4),
       ),
-      child: const Text(
+      child: Text(
         'LIVE',
-        style: TextStyle(
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
           color: Colors.white,
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w700,
           letterSpacing: 1,
         ),
       ),
@@ -84,7 +83,8 @@ class _PlayerError extends StatelessWidget {
               Text(
                 _message(l10n, failure),
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 18),
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(color: Colors.white),
               ),
               const SizedBox(height: 24),
               Row(
@@ -401,6 +401,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     }
 
     final l10n = AppLocalizations.of(context)!;
+    final tt = Theme.of(context).textTheme;
     final isLive = _cubit!.isLive;
 
     return BlocProvider<PlayerCubit>.value(
@@ -502,10 +503,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                                   children: [
                                     Text(
                                       widget.title,
-                                      style: const TextStyle(
+                                      style: tt.titleLarge?.copyWith(
                                         color: Colors.white,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -513,11 +512,10 @@ class _PlayerScreenState extends State<PlayerScreen>
                                     if (widget.subtitle != null)
                                       Text(
                                         widget.subtitle!,
-                                        style: TextStyle(
+                                        style: tt.bodyMedium?.copyWith(
                                           color: Colors.white.withValues(
                                             alpha: 0.7,
                                           ),
-                                          fontSize: 13,
                                         ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
@@ -546,10 +544,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                                     ),
                                     child: Text(
                                       state.streamBadge!,
-                                      style: const TextStyle(
+                                      style: tt.labelMedium?.copyWith(
                                         color: Colors.white,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
                                       ),
                                     ),
                                   ),
@@ -632,9 +628,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                                   children: [
                                     Text(
                                       _formatDuration(state.position),
-                                      style: const TextStyle(
+                                      style: tt.labelMedium?.copyWith(
                                         color: Colors.white,
-                                        fontSize: 12,
                                       ),
                                     ),
                                     Expanded(
@@ -729,9 +724,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                                     ),
                                     Text(
                                       _formatDuration(state.duration),
-                                      style: const TextStyle(
+                                      style: tt.labelMedium?.copyWith(
                                         color: Colors.white,
-                                        fontSize: 12,
                                       ),
                                     ),
                                   ],
@@ -988,7 +982,8 @@ class _LoadingIndicator extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: Text(
               l10n.loadingAhead(loaded.clamp(0, target), target),
-              style: const TextStyle(color: Colors.white, fontSize: 18),
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(color: Colors.white),
             ),
           ),
         ),
