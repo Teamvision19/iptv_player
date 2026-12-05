@@ -13,7 +13,7 @@ import 'package:iptv_player/l10n/generated/app_localizations.dart';
 ///
 /// Reads [AccessibilityCubit] and [LocaleCubit] via [BlocBuilder] and exposes:
 /// - Language selector (EN / عربي)
-/// - Display toggles: High contrast, Reduce motion, Colorblind-safe, High-legibility font
+/// - Display toggles: High contrast, Reduce motion, High-legibility font
 /// - Text size selector (Default / Large / Larger)
 /// - Captions section: on/off, size, background opacity, color
 /// - Compliance note at the bottom
@@ -244,14 +244,6 @@ class _DisplayToggles extends StatelessWidget {
                 onChanged: (_) =>
                     ctx.read<AccessibilityCubit>().toggleReduceMotion(),
                 semanticLabel: l10n.reduceMotion,
-              ),
-              const _Divider(),
-              _ToggleRow(
-                label: l10n.colorblindSafe,
-                value: state.colorblindSafe,
-                onChanged: (_) =>
-                    ctx.read<AccessibilityCubit>().toggleColorblindSafe(),
-                semanticLabel: l10n.colorblindSafe,
               ),
               const _Divider(),
               _ToggleRow(

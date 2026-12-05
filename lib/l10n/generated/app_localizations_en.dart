@@ -82,9 +82,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reduceMotion => 'Reduce motion';
 
   @override
-  String get colorblindSafe => 'Colorblind-safe palette';
-
-  @override
   String get highLegibilityFont => 'High-legibility font';
 
   @override

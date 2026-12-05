@@ -82,9 +82,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get reduceMotion => 'تقليل الحركة';
 
   @override
-  String get colorblindSafe => 'ألوان مناسبة لعمى الألوان';
-
-  @override
   String get highLegibilityFont => 'خط سهل القراءة';
 
   @override

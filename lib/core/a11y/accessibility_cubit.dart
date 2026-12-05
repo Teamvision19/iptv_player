@@ -11,8 +11,6 @@ class AccessibilityCubit extends HydratedCubit<AccessibilitySettings> {
       emit(state.copyWith(reduceMotion: !state.reduceMotion));
   void toggleHighContrast() =>
       emit(state.copyWith(highContrast: !state.highContrast));
-  void toggleColorblindSafe() =>
-      emit(state.copyWith(colorblindSafe: !state.colorblindSafe));
   void toggleHyperlegible() =>
       emit(state.copyWith(hyperlegibleFont: !state.hyperlegibleFont));
   void toggleCaptions() => emit(state.copyWith(captionsOn: !state.captionsOn));

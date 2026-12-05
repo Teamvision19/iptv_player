@@ -239,12 +239,6 @@ abstract class AppLocalizations {
   /// **'Reduce motion'**
   String get reduceMotion;
 
-  /// No description provided for @colorblindSafe.
-  ///
-  /// In en, this message translates to:
-  /// **'Colorblind-safe palette'**
-  String get colorblindSafe;
-
   /// No description provided for @highLegibilityFont.
   ///
   /// In en, this message translates to:
