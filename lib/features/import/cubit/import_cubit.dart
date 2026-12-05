@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:iptv_player/core/logging/app_logger.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -10,25 +13,11 @@ import '../../../data/repositories/repositories.dart';
 
 enum ImportTab { xtream, m3u, upload }
 
-/// Why an import failed, so the screen can say something more useful than
-/// "Failed to import playlist" — which was all the user ever saw, whatever
-/// went wrong.
 enum ImportFailure {
-  /// Nothing is listening. Overwhelmingly this is `https://` against a panel
-  /// that only serves plain HTTP, which is the common shape for Xtream
-  /// providers.
   connectionRefused,
-
-  /// Host does not resolve — usually a typo in the address.
   dns,
-
-  /// Reached the server, but it did not answer in time.
   timeout,
-
-  /// The server answered and rejected the credentials.
   credentials,
-
-  /// Anything else.
   unknown,
 }
 
@@ -77,6 +66,11 @@ class ImportCubit extends Cubit<ImportState> {
   final ContentRepository _content;
   final CredentialStore _credentials;
 
+  static const String _supabaseUrl =
+      'https://supabase.co';
+  static const String _supabaseKey =
+      'sb_publishable_Et0xW5FaUMXH3jHy1FoxzA_-4uUq21D';
+
   ImportCubit(
     this._playlists,
     this._content, {
@@ -87,6 +81,26 @@ class ImportCubit extends Cubit<ImportState> {
   void selectTab(ImportTab tab) =>
       emit(state.copyWith(tab: tab, error: null, done: false));
 
+  Future<String?> _fetchDnsFromSupabase() async {
+    final client = HttpClient();
+    try {
+      final request = await client.getUrl(Uri.parse(_supabaseUrl));
+      request.headers.set('apikey', _supabaseKey);
+      request.headers.set('Authorization', 'Bearer $_supabaseKey');
+      final response = await request.close();
+      if (response.statusCode == 200) {
+        final body = await response.transform(utf8.decoder).join();
+        final data = jsonDecode(body) as List<dynamic>;
+        if (data.isNotEmpty && data[0]['dns_url'] != null) {
+          return data[0]['dns_url'].toString().trim();
+        }
+      }
+      return null;
+    } finally {
+      client.close();
+    }
+  }
+
   Future<void> submit({
     required String name,
     String? serverUrl,
@@ -95,20 +109,34 @@ class ImportCubit extends Cubit<ImportState> {
   }) async {
     emit(state.copyWith(submitting: true, error: null));
 
-    final id =
-        '${name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_')}_${DateTime.now().millisecondsSinceEpoch}';
-    final initial = name.isNotEmpty ? name[0].toUpperCase() : 'P';
-
-    final playlist = Playlist(
-      id: id,
-      name: name,
-      type: _tabToType(state.tab),
-      serverUrl: serverUrl,
-      initial: initial,
-    );
-
     try {
-      // For xtream, write credentials to the credential store.
+      String? resolvedServerUrl = serverUrl;
+
+      if (state.tab == ImportTab.xtream &&
+          (resolvedServerUrl == null || resolvedServerUrl.isEmpty)) {
+        resolvedServerUrl = await _fetchDnsFromSupabase();
+        if (resolvedServerUrl == null || resolvedServerUrl.isEmpty) {
+          emit(state.copyWith(
+            submitting: false,
+            error: 'Não foi possível obter o DNS do painel.',
+            failure: ImportFailure.dns,
+          ));
+          return;
+        }
+      }
+
+      final id =
+          '${name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_')}_${DateTime.now().millisecondsSinceEpoch}';
+      final initial = name.isNotEmpty ? name[0].toUpperCase() : 'T';
+
+      final playlist = Playlist(
+        id: id,
+        name: name,
+        type: _tabToType(state.tab),
+        serverUrl: resolvedServerUrl,
+        initial: initial,
+      );
+
       if (state.tab == ImportTab.xtream &&
           username != null &&
           password != null) {
@@ -116,7 +144,7 @@ class ImportCubit extends Cubit<ImportState> {
       }
 
       appLog.info('import start type=${playlist.type.name} '
-          'server=${scrubUrl(serverUrl ?? '-')}');
+          'server=${scrubUrl(resolvedServerUrl ?? '-')}');
 
       final importResult = await _content.importPlaylist(playlist);
       await importResult.when(
@@ -135,8 +163,6 @@ class ImportCubit extends Cubit<ImportState> {
           );
         },
         err: (f) async {
-          // The user only ever saw "failed to import"; without this the reason
-          // was gone the moment the snackbar closed.
           appLog.error('import failed fetching playlist: ${f.message} '
               'cause=${f.cause}');
           emit(state.copyWith(
@@ -147,7 +173,6 @@ class ImportCubit extends Cubit<ImportState> {
         },
       );
     } catch (e, st) {
-      // Surface platform errors as a friendly message.
       appLog.handle(e, st, 'import threw');
       emit(state.copyWith(
         submitting: false,
@@ -157,9 +182,6 @@ class ImportCubit extends Cubit<ImportState> {
     }
   }
 
-  /// Maps the exception carried on a [Failure] to something the screen can
-  /// explain. The strings come from dart:io / package:http rather than a typed
-  /// error, so matching on them is the only option available.
   static ImportFailure classify(Object? cause) {
     final text = cause?.toString().toLowerCase() ?? '';
     if (text.contains('connection refused')) {
