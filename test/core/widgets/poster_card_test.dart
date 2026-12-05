@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:iptv_player/core/device.dart';
 import 'package:iptv_player/core/theme/app_palette.dart';
 import 'package:iptv_player/core/theme/app_theme.dart';
 import 'package:iptv_player/core/widgets/focusable_button.dart';
@@ -283,5 +284,32 @@ void main() {
     expect(find.text('Watched'), findsOneWidget);
     expect(find.byKey(const Key('poster-progress')), findsNothing);
     expect(find.textContaining('left'), findsNothing);
+  });
+
+  testWidgets('on a TV only a filled heart shows', (tester) async {
+    Device.debugTvOverride = true;
+    addTearDown(() => Device.debugTvOverride = null);
+    Widget card(bool fav) => MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      theme: buildTheme(
+        palette: AppPalette.standard,
+        hyperlegible: false,
+        rtl: false,
+      ),
+      home: Scaffold(
+        body: PosterCard(
+          title: 'Dune',
+          onTap: () {},
+          isFavorite: fav,
+          onToggleFavorite: () {},
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(card(false));
+    expect(find.byIcon(Icons.favorite_border), findsNothing);
+    await tester.pumpWidget(card(true));
+    expect(find.byIcon(Icons.favorite), findsOneWidget);
   });
 }

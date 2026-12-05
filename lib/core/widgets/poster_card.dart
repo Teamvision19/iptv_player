@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../device.dart';
 import '../theme/app_sizes.dart';
 import '../theme/app_theme.dart';
 import 'focusable_button.dart';
@@ -156,7 +157,9 @@ class PosterCard extends StatelessWidget {
                   // Deliberately NOT a focus stop: D-pad grid navigation skips
                   // over it (toggled by touch/mouse, or via the details screen
                   // on a remote), so moving across the grid never lands on it.
-                  if (onToggleFavorite != null)
+                  // On a TV the remote cannot reach the heart, so an empty
+                  // one is clutter; a filled one still marks a favorite.
+                  if (onToggleFavorite != null && (!Device.isTv || isFavorite))
                     PositionedDirectional(
                       top: -2,
                       start: -2,

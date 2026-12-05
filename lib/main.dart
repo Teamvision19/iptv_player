@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'app.dart';
 import 'core/debug_flags.dart';
+import 'core/device.dart';
 import 'core/logging/app_logger.dart';
 import 'core/di/injection.dart';
 import 'core/sync_service.dart';
@@ -47,6 +48,7 @@ Future<void> main() async {
     ),
   );
   await configureProductionDependencies();
+  await Device.init();
   // Android kills backgrounded apps without a clean shutdown, so this is the
   // last dependable chance to get buffered log lines onto disk — the whole
   // reason the file sink exists is to still be there afterwards.
