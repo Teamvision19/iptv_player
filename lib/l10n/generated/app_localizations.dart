@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_ar.dart';
@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -281,74 +278,8 @@ abstract class AppLocalizations {
   /// No description provided for @captionsLabel.
   ///
   /// In en, this message translates to:
-  /// **'Captions'**
+  /// **'Subtitles'**
   String get captionsLabel;
-
-  /// No description provided for @captionSize.
-  ///
-  /// In en, this message translates to:
-  /// **'Caption size'**
-  String get captionSize;
-
-  /// No description provided for @captionSizeSmall.
-  ///
-  /// In en, this message translates to:
-  /// **'Small'**
-  String get captionSizeSmall;
-
-  /// No description provided for @captionSizeMedium.
-  ///
-  /// In en, this message translates to:
-  /// **'Medium'**
-  String get captionSizeMedium;
-
-  /// No description provided for @captionBackground.
-  ///
-  /// In en, this message translates to:
-  /// **'Background'**
-  String get captionBackground;
-
-  /// No description provided for @bgNone.
-  ///
-  /// In en, this message translates to:
-  /// **'None'**
-  String get bgNone;
-
-  /// No description provided for @bgLight.
-  ///
-  /// In en, this message translates to:
-  /// **'Light'**
-  String get bgLight;
-
-  /// No description provided for @bgSolid.
-  ///
-  /// In en, this message translates to:
-  /// **'Solid'**
-  String get bgSolid;
-
-  /// No description provided for @captionColor.
-  ///
-  /// In en, this message translates to:
-  /// **'Color'**
-  String get captionColor;
-
-  /// No description provided for @colorWhite.
-  ///
-  /// In en, this message translates to:
-  /// **'White'**
-  String get colorWhite;
-
-  /// No description provided for @colorYellow.
-  ///
-  /// In en, this message translates to:
-  /// **'Yellow'**
-  String get colorYellow;
-
-  /// No description provided for @colorCyan.
-  ///
-  /// In en, this message translates to:
-  /// **'Cyan'**
-  String get colorCyan;
 
   /// No description provided for @complianceNote.
   ///
@@ -715,6 +646,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unmute'**
   String get unmute;
+
+  /// No description provided for @subtitles.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtitles'**
+  String get subtitles;
+
+  /// No description provided for @subtitlesOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get subtitlesOff;
+
+  /// No description provided for @trackNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Track {number}'**
+  String trackNumber(int number);
+
+  /// No description provided for @subtitlesWhenAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Show subtitles when a video has them'**
+  String get subtitlesWhenAvailable;
 }
 
 class _AppLocalizationsDelegate

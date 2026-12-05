@@ -31,17 +31,6 @@
   "sizeLarge": "كبير",
   "sizeLarger": "أكبر",
   "captionsLabel": "الترجمة",
-  "captionSize": "حجم الترجمة",
-  "captionSizeSmall": "صغير",
-  "captionSizeMedium": "متوسط",
-  "captionBackground": "الخلفية",
-  "bgNone": "بلا",
-  "bgLight": "خفيفة",
-  "bgSolid": "صلبة",
-  "captionColor": "اللون",
-  "colorWhite": "أبيض",
-  "colorYellow": "أصفر",
-  "colorCyan": "سماوي",
   "complianceNote": "مشغل IPTV لا يستضيف أي محتوى. تأتي جميع القنوات والوسائط من قوائم التشغيل التي توفّرها.",
   "getStarted": "ابدأ",
   "tagline": "قوائم تشغيلك. محتواك. منظّم بشكل جميل.",
@@ -102,5 +91,9 @@
   "recentGroups": "الأخيرة",
   "loadingAhead": "جارٍ التحميل مسبقًا {loaded} / {target} ث",
   "mute": "كتم الصوت",
-  "unmute": "إلغاء كتم الصوت"
+  "unmute": "إلغاء كتم الصوت",
+  "subtitles": "الترجمة",
+  "subtitlesOff": "إيقاف",
+  "trackNumber": "المسار {number}",
+  "subtitlesWhenAvailable": "اعرض الترجمة عندما تتوفر للفيديو"
 }

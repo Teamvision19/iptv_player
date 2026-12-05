@@ -37,7 +37,12 @@ class PlayerUiState extends Equatable {
   final bool isPlaying;
   final Duration position;
   final Duration duration;
-  final bool captionsOn;
+  final List<MediaTrack> audioTracks;
+  final List<MediaTrack> subtitleTracks;
+  final int? activeAudio;
+
+  /// Showing subtitle track; null when subtitles are off.
+  final int? activeSubtitle;
   final bool showControls;
   final double volume;
   final bool muted;
@@ -60,7 +65,10 @@ class PlayerUiState extends Equatable {
     this.isPlaying = false,
     this.position = Duration.zero,
     this.duration = Duration.zero,
-    this.captionsOn = false,
+    this.audioTracks = const [],
+    this.subtitleTracks = const [],
+    this.activeAudio,
+    this.activeSubtitle,
     this.showControls = true,
     this.volume = 1.0,
     this.muted = false,
@@ -80,7 +88,11 @@ class PlayerUiState extends Equatable {
     bool? isPlaying,
     Duration? position,
     Duration? duration,
-    bool? captionsOn,
+    List<MediaTrack>? audioTracks,
+    List<MediaTrack>? subtitleTracks,
+    int? activeAudio,
+    // ignore: library_private_types_in_public_api
+    Object? activeSubtitle = _unset,
     bool? showControls,
     double? volume,
     bool? muted,
@@ -96,7 +108,12 @@ class PlayerUiState extends Equatable {
     isPlaying: isPlaying ?? this.isPlaying,
     position: position ?? this.position,
     duration: duration ?? this.duration,
-    captionsOn: captionsOn ?? this.captionsOn,
+    audioTracks: audioTracks ?? this.audioTracks,
+    subtitleTracks: subtitleTracks ?? this.subtitleTracks,
+    activeAudio: activeAudio ?? this.activeAudio,
+    activeSubtitle: identical(activeSubtitle, _unset)
+        ? this.activeSubtitle
+        : activeSubtitle as int?,
     showControls: showControls ?? this.showControls,
     volume: volume ?? this.volume,
     muted: muted ?? this.muted,
@@ -116,7 +133,10 @@ class PlayerUiState extends Equatable {
     isPlaying,
     position,
     duration,
-    captionsOn,
+    audioTracks,
+    subtitleTracks,
+    activeAudio,
+    activeSubtitle,
     showControls,
     volume,
     muted,
@@ -175,6 +195,7 @@ class PlayerCubit extends Cubit<PlayerUiState> {
     required this.kind,
     required this.playlistId,
     this.recentKey,
+    this.subtitlesByDefault = false,
     this.seekSettle = const Duration(milliseconds: 600),
   }) : super(const PlayerUiState());
 
@@ -184,6 +205,10 @@ class PlayerCubit extends Cubit<PlayerUiState> {
   /// Browsable key recorded in "recently viewed" (e.g. `series:<id>` for an
   /// episode). Falls back to [itemKey] when null (movies/channels).
   final String? recentKey;
+
+  /// Turn on the first subtitle track when the stream has one: the user's
+  /// last choice, kept in the accessibility settings.
+  final bool subtitlesByDefault;
 
   /// Whether this is a live channel (not resumable VOD).
   bool get isLive => kind == MediaKind.channel;
@@ -333,6 +358,7 @@ class PlayerCubit extends Cubit<PlayerUiState> {
     try {
       await _controller.initialize(url, startAt: startAt);
       if (session != _session || isClosed) return;
+      _applyTracks();
       await _controller.play();
     } catch (e, st) {
       if (session != _session) return;
@@ -536,8 +562,42 @@ class PlayerCubit extends Cubit<PlayerUiState> {
   }
 
   /// Toggles caption display on/off.
-  void toggleCaptions() {
-    emit(state.copyWith(captionsOn: !state.captionsOn));
+  /// Set once the user picks a track, so a reopen (back from the
+  /// background, retry) keeps their choice.
+  bool _tracksChosen = false;
+
+  void _applyTracks() {
+    final subs = _controller.subtitleTracks;
+    final audio = _controller.audioTracks;
+    if (_tracksChosen) {
+      final a = state.activeAudio;
+      if (a != null && a < audio.length) _controller.selectAudio(a);
+      final sub = state.activeSubtitle;
+      if (sub != null && sub < subs.length) _controller.selectSubtitle(sub);
+    } else if (subtitlesByDefault && subs.isNotEmpty) {
+      _controller.selectSubtitle(subs.first.id);
+    }
+    emit(
+      state.copyWith(
+        audioTracks: audio,
+        subtitleTracks: subs,
+        activeAudio: _controller.activeAudio,
+        activeSubtitle: _controller.activeSubtitle,
+      ),
+    );
+  }
+
+  void selectAudio(int id) {
+    _tracksChosen = true;
+    _controller.selectAudio(id);
+    emit(state.copyWith(activeAudio: id));
+  }
+
+  /// Shows subtitle track [id], or turns subtitles off when null.
+  void selectSubtitle(int? id) {
+    _tracksChosen = true;
+    _controller.selectSubtitle(id);
+    emit(state.copyWith(activeSubtitle: id));
   }
 
   /// Sets the playback volume, clamped to [0.0, 1.0].

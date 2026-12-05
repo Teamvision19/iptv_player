@@ -100,40 +100,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sizeLarger => 'Larger';
 
   @override
-  String get captionsLabel => 'Captions';
-
-  @override
-  String get captionSize => 'Caption size';
-
-  @override
-  String get captionSizeSmall => 'Small';
-
-  @override
-  String get captionSizeMedium => 'Medium';
-
-  @override
-  String get captionBackground => 'Background';
-
-  @override
-  String get bgNone => 'None';
-
-  @override
-  String get bgLight => 'Light';
-
-  @override
-  String get bgSolid => 'Solid';
-
-  @override
-  String get captionColor => 'Color';
-
-  @override
-  String get colorWhite => 'White';
-
-  @override
-  String get colorYellow => 'Yellow';
-
-  @override
-  String get colorCyan => 'Cyan';
+  String get captionsLabel => 'Subtitles';
 
   @override
   String get complianceNote =>
@@ -342,4 +309,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get unmute => 'Unmute';
+
+  @override
+  String get subtitles => 'Subtitles';
+
+  @override
+  String get subtitlesOff => 'Off';
+
+  @override
+  String trackNumber(int number) {
+    return 'Track $number';
+  }
+
+  @override
+  String get subtitlesWhenAvailable => 'Show subtitles when a video has them';
 }

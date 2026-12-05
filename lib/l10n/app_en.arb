@@ -30,18 +30,7 @@
   "sizeDefault": "Default",
   "sizeLarge": "Large",
   "sizeLarger": "Larger",
-  "captionsLabel": "Captions",
-  "captionSize": "Caption size",
-  "captionSizeSmall": "Small",
-  "captionSizeMedium": "Medium",
-  "captionBackground": "Background",
-  "bgNone": "None",
-  "bgLight": "Light",
-  "bgSolid": "Solid",
-  "captionColor": "Color",
-  "colorWhite": "White",
-  "colorYellow": "Yellow",
-  "colorCyan": "Cyan",
+  "captionsLabel": "Subtitles",
   "complianceNote": "IPTV Player hosts no content. All channels and media come from playlists you provide.",
   "getStarted": "Get Started",
   "tagline": "Your playlists. Your content. Beautifully organized.",
@@ -181,5 +170,16 @@
     }
   },
   "mute": "Mute",
-  "unmute": "Unmute"
+  "unmute": "Unmute",
+  "subtitles": "Subtitles",
+  "subtitlesOff": "Off",
+  "trackNumber": "Track {number}",
+  "@trackNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "subtitlesWhenAvailable": "Show subtitles when a video has them"
 }

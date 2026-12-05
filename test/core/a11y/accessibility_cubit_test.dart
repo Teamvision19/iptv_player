@@ -21,15 +21,4 @@ void main() {
     act: (c) => c.setTextScale(1.5),
     expect: () => [const AccessibilitySettings(textScale: 1.5)],
   );
-
-  blocTest<AccessibilityCubit, AccessibilitySettings>(
-    'caption settings update independently',
-    build: AccessibilityCubit.new,
-    act: (c) => c..setCaptionSize(32)..setCaptionBg(0.85)..setCaptionColor(0xFFFFE23D),
-    expect: () => [
-      const AccessibilitySettings(captionSize: 32),
-      const AccessibilitySettings(captionSize: 32, captionBgOpacity: 0.85),
-      const AccessibilitySettings(captionSize: 32, captionBgOpacity: 0.85, captionColor: 0xFFFFE23D),
-    ],
-  );
 }

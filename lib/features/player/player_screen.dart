@@ -5,8 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/a11y/accessibility_cubit.dart';
-import '../../core/a11y/accessibility_settings.dart';
-import '../../core/a11y/caption_style.dart';
 import '../../core/theme/app_sizes.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/focusable_button.dart';
@@ -338,10 +336,47 @@ class _PlayerScreenState extends State<PlayerScreen>
         kind: widget.kind,
         playlistId: widget.playlistId,
         recentKey: widget.recentKey,
+        subtitlesByDefault: context.read<AccessibilityCubit>().state.captionsOn,
       );
       _cubit!.start();
     }
   }
+
+  Future<void> _pickSubtitle(PlayerUiState state) async {
+    final l10n = AppLocalizations.of(context)!;
+    final picked = await showTrackPicker(
+      context,
+      title: l10n.subtitles,
+      options: [
+        (id: _kTrackOff, label: l10n.subtitlesOff),
+        for (final t in state.subtitleTracks)
+          (id: t.id, label: _trackName(l10n, t)),
+      ],
+      selected: state.activeSubtitle ?? _kTrackOff,
+    );
+    if (picked == null || !mounted) return;
+    final id = picked == _kTrackOff ? null : picked;
+    _cubit!.selectSubtitle(id);
+    // Remembered as the default for the next video.
+    context.read<AccessibilityCubit>().setCaptions(id != null);
+  }
+
+  Future<void> _pickAudio(PlayerUiState state) async {
+    final l10n = AppLocalizations.of(context)!;
+    final picked = await showTrackPicker(
+      context,
+      title: l10n.audioTrack,
+      options: [
+        for (final t in state.audioTracks)
+          (id: t.id, label: _trackName(l10n, t)),
+      ],
+      selected: state.activeAudio ?? 0,
+    );
+    if (picked != null && mounted) _cubit!.selectAudio(picked);
+  }
+
+  static String _trackName(AppLocalizations l10n, MediaTrack t) =>
+      t.label.isNotEmpty ? t.label : l10n.trackNumber(t.id + 1);
 
   @override
   void dispose() {
@@ -555,40 +590,6 @@ class _PlayerScreenState extends State<PlayerScreen>
                         ),
                       ),
                     ),
-
-                    // Captions overlay
-                    if (state.captionsOn)
-                      Positioned(
-                        bottom: 96,
-                        left: 32,
-                        right: 32,
-                        child:
-                            BlocBuilder<
-                              AccessibilityCubit,
-                              AccessibilitySettings
-                            >(
-                              builder: (context, a11y) {
-                                final cs = CaptionStyle.from(a11y);
-                                return Center(
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 4,
-                                    ),
-                                    color: cs.backgroundColor,
-                                    child: Text(
-                                      '— Captions —',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: cs.textColor,
-                                        fontSize: cs.fontSize,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                      ),
 
                     // Bottom controls
                     Positioned(
@@ -889,43 +890,42 @@ class _PlayerScreenState extends State<PlayerScreen>
                                     ),
                                     const SizedBox(width: 8),
                                   ],
-                                  // CC toggle
-                                  FocusableButton(
-                                    semanticLabel: state.captionsOn
-                                        ? 'Captions on'
-                                        : 'Captions off',
-                                    onPressed: () => context
-                                        .read<PlayerCubit>()
-                                        .toggleCaptions(),
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(6),
-                                      child: Icon(
-                                        Icons.closed_caption,
-                                        color: state.captionsOn
-                                            ? context.palette.accent
-                                            : Colors.white.withValues(
-                                                alpha: 0.6,
-                                              ),
-                                        size: IconSize.md,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  // Audio track button (placeholder)
-                                  FocusableButton(
-                                    semanticLabel: l10n.audioTrack,
-                                    onPressed: () {},
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(6),
-                                      child: Icon(
-                                        Icons.audiotrack,
-                                        color: Colors.white.withValues(
-                                          alpha: 0.6,
+                                  // Only when the stream has subtitles.
+                                  if (state.subtitleTracks.isNotEmpty)
+                                    FocusableButton(
+                                      semanticLabel: l10n.subtitles,
+                                      onPressed: () => _pickSubtitle(state),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(6),
+                                        child: Icon(
+                                          Icons.closed_caption,
+                                          color: state.activeSubtitle != null
+                                              ? context.palette.accent
+                                              : Colors.white.withValues(
+                                                  alpha: 0.6,
+                                                ),
+                                          size: IconSize.md,
                                         ),
-                                        size: IconSize.md,
                                       ),
                                     ),
-                                  ),
+                                  // Only when there is a language to switch to.
+                                  if (state.audioTracks.length > 1) ...[
+                                    const SizedBox(width: 8),
+                                    FocusableButton(
+                                      semanticLabel: l10n.audioTrack,
+                                      onPressed: () => _pickAudio(state),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(6),
+                                        child: Icon(
+                                          Icons.audiotrack,
+                                          color: Colors.white.withValues(
+                                            alpha: 0.6,
+                                          ),
+                                          size: IconSize.md,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ],
@@ -990,4 +990,65 @@ class _LoadingIndicator extends StatelessWidget {
       ],
     );
   }
+}
+
+const _kTrackOff = -1;
+
+/// A list of tracks to choose from; returns the picked id, or null when
+/// dismissed. Focus starts on the current one.
+Future<int?> showTrackPicker(
+  BuildContext context, {
+  required String title,
+  required List<({int id, String label})> options,
+  required int selected,
+}) {
+  return showDialog<int>(
+    context: context,
+    builder: (context) {
+      final p = context.palette;
+      final tt = Theme.of(context).textTheme;
+      return AlertDialog(
+        backgroundColor: p.bg2,
+        title: Text(title, style: tt.titleLarge?.copyWith(color: p.fg)),
+        content: SizedBox(
+          width: 360,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final o in options)
+                  FocusableButton(
+                    autofocus: o.id == selected,
+                    semanticLabel: o.label,
+                    onPressed: () => Navigator.of(context).pop(o.id),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 32,
+                            child: o.id == selected
+                                ? Icon(Icons.check, color: p.accent)
+                                : null,
+                          ),
+                          Expanded(
+                            child: Text(
+                              o.label,
+                              style: tt.bodyLarge?.copyWith(
+                                color: o.id == selected ? p.accent : p.fg,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }

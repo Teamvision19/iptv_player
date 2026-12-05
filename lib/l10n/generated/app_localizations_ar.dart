@@ -103,39 +103,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get captionsLabel => 'الترجمة';
 
   @override
-  String get captionSize => 'حجم الترجمة';
-
-  @override
-  String get captionSizeSmall => 'صغير';
-
-  @override
-  String get captionSizeMedium => 'متوسط';
-
-  @override
-  String get captionBackground => 'الخلفية';
-
-  @override
-  String get bgNone => 'بلا';
-
-  @override
-  String get bgLight => 'خفيفة';
-
-  @override
-  String get bgSolid => 'صلبة';
-
-  @override
-  String get captionColor => 'اللون';
-
-  @override
-  String get colorWhite => 'أبيض';
-
-  @override
-  String get colorYellow => 'أصفر';
-
-  @override
-  String get colorCyan => 'سماوي';
-
-  @override
   String get complianceNote =>
       'مشغل IPTV لا يستضيف أي محتوى. تأتي جميع القنوات والوسائط من قوائم التشغيل التي توفّرها.';
 
@@ -340,4 +307,18 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get unmute => 'إلغاء كتم الصوت';
+
+  @override
+  String get subtitles => 'الترجمة';
+
+  @override
+  String get subtitlesOff => 'إيقاف';
+
+  @override
+  String trackNumber(int number) {
+    return 'المسار $number';
+  }
+
+  @override
+  String get subtitlesWhenAvailable => 'اعرض الترجمة عندما تتوفر للفيديو';
 }
