@@ -364,4 +364,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get typeUpload => 'ملف مرفوع';
+
+  @override
+  String resumeWithTimeLeft(String time) {
+    return 'استئناف · $time';
+  }
+
+  @override
+  String get resume => 'استئناف';
 }

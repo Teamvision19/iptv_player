@@ -367,4 +367,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get typeUpload => 'Uploaded file';
+
+  @override
+  String resumeWithTimeLeft(String time) {
+    return 'Resume · $time';
+  }
+
+  @override
+  String get resume => 'Resume';
 }

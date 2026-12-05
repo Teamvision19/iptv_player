@@ -201,5 +201,15 @@
   "updateFailed": "Couldn't update. Check the connection and try again.",
   "typeXtream": "Xtream Codes",
   "typeM3u": "M3U playlist",
-  "typeUpload": "Uploaded file"
+  "typeUpload": "Uploaded file",
+  "resumeWithTimeLeft": "Resume · {time}",
+  "@resumeWithTimeLeft": {
+    "description": "Movie Play button when partly watched, e.g. 'Resume · 38m left'.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "resume": "Resume"
 }

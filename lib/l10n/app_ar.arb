@@ -108,5 +108,7 @@
   "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مرة أخرى.",
   "typeXtream": "Xtream Codes",
   "typeM3u": "قائمة M3U",
-  "typeUpload": "ملف مرفوع"
+  "typeUpload": "ملف مرفوع",
+  "resumeWithTimeLeft": "استئناف · {time}",
+  "resume": "استئناف"
 }

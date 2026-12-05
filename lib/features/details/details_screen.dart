@@ -625,6 +625,10 @@ class _MovieDetailBody extends StatelessWidget {
     return BlocBuilder<DetailsCubit, DetailsState>(
       builder: (ctx, state) {
         final info = state.info;
+        final progress = state.progressByKey['movie:${movie.id}'];
+        final resume =
+            progress != null && progress.isStarted && !progress.isWatched;
+        final left = progress?.remainingSec;
         return _DetailScaffold(
           posterUrl: movie.posterUrl,
           title: movie.title,
@@ -637,7 +641,15 @@ class _MovieDetailBody extends StatelessWidget {
               fallbackRating: movie.rating,
             ),
             actions: [
-              _PlayButton(autofocus: true, onPressed: () => onPlay(movie)),
+              _PlayButton(
+                autofocus: true,
+                onPressed: () => onPlay(movie),
+                label: !resume
+                    ? null
+                    : left == null
+                    ? l10n.resume
+                    : l10n.resumeWithTimeLeft(timeLeftLabel(l10n, left)),
+              ),
               _FavoriteButton(
                 itemKey: 'movie:${movie.id}',
                 playlistId: movie.playlistId,

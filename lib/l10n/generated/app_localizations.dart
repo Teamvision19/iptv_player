@@ -748,6 +748,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Uploaded file'**
   String get typeUpload;
+
+  /// Movie Play button when partly watched, e.g. 'Resume · 38m left'.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume · {time}'**
+  String resumeWithTimeLeft(String time);
+
+  /// No description provided for @resume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get resume;
 }
 
 class _AppLocalizationsDelegate

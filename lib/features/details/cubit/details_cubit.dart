@@ -114,6 +114,10 @@ class DetailsCubit extends Cubit<DetailsState> {
   /// means the provider supplied nothing.
   Future<void> loadMovie(VodItem movie) async {
     emit(state.copyWith(loading: true));
+    // Progress drives the Resume label on the Play button.
+    _progressSub ??= _playback
+        .progressForPlaylist(movie.playlistId)
+        .listen(_onProgress);
     final result = await _content.loadMovieDetail(movie);
     if (isClosed) return;
     emit(

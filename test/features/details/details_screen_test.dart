@@ -287,4 +287,33 @@ void main() {
     expect(playButtons, findsOneWidget);
     expect(tester.widget<FocusableButton>(playButtons).autofocus, isTrue);
   });
+
+  testWidgets('movie Play says Resume with the time left once started', (
+    tester,
+  ) async {
+    const movie = VodItem(
+      id: 'm1',
+      playlistId: 'p1',
+      title: 'Dune',
+      streamUrl: 'http://x',
+    );
+    await sl<PlaybackRepository>().saveProgress(
+      WatchProgress(
+        itemKey: 'movie:m1',
+        playlistId: 'p1',
+        kind: MediaKind.movie,
+        positionSec: 1200,
+        durationSec: 3480,
+        updatedAt: DateTime.utc(2026, 1, 1),
+      ),
+    );
+
+    await tester.pumpWidget(
+      _wrap(DetailsScreen.movie(movie, onBack: () {}, onPlay: (_) {})),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Resume · 38m left'), findsOneWidget);
+    expect(find.text('Play'), findsNothing);
+  });
 }
