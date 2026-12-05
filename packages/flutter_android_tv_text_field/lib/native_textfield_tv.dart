@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
 import 'native_textfield_tv_platform_interface.dart';
 
 /// NativeTextfieldTv plugin
@@ -134,8 +136,10 @@ class _NativeTextFieldState extends State<NativeTextField> {
   }
 
   void _syncToNative() {
-    _channel.invokeMethod(
-        'setText', {'instanceId': _instanceId, 'text': _controller.text});
+    _channel.invokeMethod('setText', {
+      'instanceId': _instanceId,
+      'text': _controller.text,
+    });
   }
 
   Future<void> requestFocus() async {
@@ -147,13 +151,17 @@ class _NativeTextFieldState extends State<NativeTextField> {
   }
 
   Future<void> moveCursorLeft() async {
-    await _channel.invokeMethod(
-        'moveCursor', {'instanceId': _instanceId, 'direction': 'left'});
+    await _channel.invokeMethod('moveCursor', {
+      'instanceId': _instanceId,
+      'direction': 'left',
+    });
   }
 
   Future<void> moveCursorRight() async {
-    await _channel.invokeMethod(
-        'moveCursor', {'instanceId': _instanceId, 'direction': 'right'});
+    await _channel.invokeMethod('moveCursor', {
+      'instanceId': _instanceId,
+      'direction': 'right',
+    });
   }
 
   Future<void> setObscureText(bool obscure) async {
@@ -306,40 +314,45 @@ class _DpadNativeTextFieldState extends State<AndroidTVTextField> {
       child: Stack(
         alignment: Alignment.centerRight,
         children: [
-          Builder(builder: (context) {
-            return Container(
-              height: widget.height,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                color: widget.backgroundColor,
-                border: Border.all(
-                  color: widget.focusNode.hasFocus
-                      ? widget.focusedBorderColor
-                      : widget.unfocusedBorderColor,
-                  width: widget.focusNode.hasFocus ? 2 : 1,
+          Builder(
+            builder: (context) {
+              return Container(
+                height: widget.height,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  color: widget.backgroundColor,
+                  border: Border.all(
+                    color: widget.focusNode.hasFocus
+                        ? widget.focusedBorderColor
+                        : widget.unfocusedBorderColor,
+                    width: widget.focusNode.hasFocus ? 2 : 1,
+                  ),
                 ),
-              ),
-              padding: EdgeInsets.only(
+                padding: EdgeInsets.only(
                   left: 5,
                   right: widget.postFixWidget == null ? 5 : 50,
                   top: 5,
-                  bottom: 5),
-              child: NativeTextField(
-                key: _nativeTextFieldKey,
-                controller: widget.controller,
-                width: double.infinity,
-                height: widget.height,
-                obscureText: widget.obscureText,
-                hint: widget.hint,
-                maxLines: widget.maxLines,
-                backgroundColor: widget.backgroundColor,
-                textColor: widget.textColor,
-                onSubmitted: widget.onSubmitted,
-              ),
-            );
-          }),
+                  bottom: 5,
+                ),
+                child: NativeTextField(
+                  key: _nativeTextFieldKey,
+                  controller: widget.controller,
+                  width: double.infinity,
+                  height: widget.height,
+                  obscureText: widget.obscureText,
+                  hint: widget.hint,
+                  maxLines: widget.maxLines,
+                  backgroundColor: widget.backgroundColor,
+                  textColor: widget.textColor,
+                  onSubmitted: widget.onSubmitted,
+                ),
+              );
+            },
+          ),
           Positioned(
-              right: 10, child: widget.postFixWidget ?? const SizedBox()),
+            right: 10,
+            child: widget.postFixWidget ?? const SizedBox(),
+          ),
         ],
       ),
     );
