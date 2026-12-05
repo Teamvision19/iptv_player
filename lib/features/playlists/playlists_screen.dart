@@ -5,6 +5,7 @@ import '../../core/di/injection.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_sizes.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/confirm_dialog.dart';
 import '../../core/widgets/focusable_button.dart';
 import '../../core/widgets/status_views.dart';
 import '../../data/models/models.dart';
@@ -134,11 +135,14 @@ Future<void> _showActions(BuildContext context, Playlist playlist) async {
     case 'refresh':
       await cubit.refresh(playlist);
     case 'delete':
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (context) => _ConfirmDeleteDialog(name: playlist.name),
+      final ok = await showConfirmDialog(
+        context,
+        title: l10n.deletePlaylistTitle(playlist.name),
+        body: l10n.deletePlaylistBody,
+        confirmLabel: l10n.deletePlaylist,
+        destructive: true,
       );
-      if (ok ?? false) await cubit.delete(playlist.id);
+      if (ok) await cubit.delete(playlist.id);
   }
 }
 
@@ -180,53 +184,6 @@ class _ActionsDialog extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _ConfirmDeleteDialog extends StatelessWidget {
-  const _ConfirmDeleteDialog({required this.name});
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final tt = Theme.of(context).textTheme;
-    final l10n = AppLocalizations.of(context)!;
-    Widget button(String label, bool value, {Color? fill, Color? text}) =>
-        FocusableButton(
-          autofocus: !value,
-          semanticLabel: label,
-          onPressed: () => Navigator.of(context).pop(value),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: fill ?? p.surface2,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              label,
-              style: tt.labelLarge?.copyWith(color: text ?? p.fg),
-            ),
-          ),
-        );
-    return AlertDialog(
-      backgroundColor: p.bg2,
-      title: Text(
-        l10n.deletePlaylistTitle(name),
-        style: tt.titleLarge?.copyWith(color: p.fg),
-      ),
-      content: Text(
-        l10n.deletePlaylistBody,
-        style: tt.bodyLarge?.copyWith(color: p.dim),
-      ),
-      actions: [
-        button(l10n.cancel, false),
-        button(l10n.deletePlaylist, true, fill: p.live, text: p.onAccent),
-      ],
     );
   }
 }

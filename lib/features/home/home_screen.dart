@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/di/injection.dart';
 import '../../core/theme/app_sizes.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/confirm_dialog.dart';
 import '../../core/widgets/content_rail.dart';
 import '../../core/widgets/focusable_button.dart';
 import '../../core/widgets/poster_card.dart';
@@ -461,46 +462,12 @@ Future<void> _confirmRemove(
   String itemKey,
 ) async {
   final l10n = AppLocalizations.of(context)!;
-  final remove = await showDialog<bool>(
-    context: context,
-    builder: (context) {
-      final p = context.palette;
-      final tt = Theme.of(context).textTheme;
-      Widget button(String label, bool value, {bool primary = false}) =>
-          FocusableButton(
-            autofocus: !primary,
-            semanticLabel: label,
-            onPressed: () => Navigator.of(context).pop(value),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 48),
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: primary ? p.accent : p.surface2,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                label,
-                style: tt.labelLarge?.copyWith(
-                  color: primary ? p.onAccent : p.fg,
-                ),
-              ),
-            ),
-          );
-      return AlertDialog(
-        backgroundColor: p.bg2,
-        title: Text(
-          l10n.removeFromContinueWatching,
-          style: tt.titleLarge?.copyWith(color: p.fg),
-        ),
-        actions: [
-          button(l10n.cancel, false),
-          button(l10n.removeFromContinueWatching, true, primary: true),
-        ],
-      );
-    },
+  final remove = await showConfirmDialog(
+    context,
+    title: l10n.removeFromContinueWatching,
+    confirmLabel: l10n.removeFromContinueWatching,
   );
-  if (remove ?? false) await cubit.removeFromContinueWatching(itemKey);
+  if (remove) await cubit.removeFromContinueWatching(itemKey);
 }
 
 /// Cards per Movies/Series rail. The full list is one tab away; a rail of
