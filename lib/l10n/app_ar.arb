@@ -100,5 +100,7 @@
   "durationHoursMinutes": "{hours} س {minutes} د",
   "durationMinutes": "{minutes} د",
   "recentGroups": "الأخيرة",
-  "loadingAhead": "جارٍ التحميل مسبقًا {loaded} / {target} ث"
+  "loadingAhead": "جارٍ التحميل مسبقًا {loaded} / {target} ث",
+  "mute": "كتم الصوت",
+  "unmute": "إلغاء كتم الصوت"
 }

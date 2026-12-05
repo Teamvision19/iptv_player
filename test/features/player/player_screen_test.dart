@@ -490,4 +490,21 @@ void main() {
       ]);
     });
   });
+
+  testWidgets('volume controls show on desktop only', (tester) async {
+    // flutter_test defaults to Android.
+    await tester.pumpWidget(_buildPlayer());
+    await tester.pump();
+    expect(find.byIcon(Icons.volume_up), findsNothing);
+    expect(find.byType(Slider), findsOneWidget, reason: 'seek bar only');
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    try {
+      await tester.pumpWidget(_buildPlayer());
+      await tester.pump();
+      expect(find.byIcon(Icons.volume_up), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
 }

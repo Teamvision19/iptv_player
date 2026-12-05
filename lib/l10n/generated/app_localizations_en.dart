@@ -336,4 +336,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String loadingAhead(int loaded, int target) {
     return 'Loading ahead $loaded / $target s';
   }
+
+  @override
+  String get mute => 'Mute';
+
+  @override
+  String get unmute => 'Unmute';
 }

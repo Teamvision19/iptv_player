@@ -1,5 +1,3 @@
-import 'dart:io' show Platform;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
@@ -875,31 +873,32 @@ class _PlayerScreenState extends State<PlayerScreen>
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
-                                  // Mute / volume toggle
-                                  FocusableButton(
-                                    semanticLabel: state.muted
-                                        ? 'Unmute'
-                                        : 'Mute',
-                                    onPressed: () => context
-                                        .read<PlayerCubit>()
-                                        .toggleMute(),
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(6),
-                                      child: Icon(
-                                        state.muted
-                                            ? Icons.volume_off
-                                            : Icons.volume_up,
-                                        color: Colors.white.withValues(
-                                          alpha: 0.6,
+                                  // Volume (desktop only). Phones and TVs
+                                  // have volume keys on the device or remote,
+                                  // so a mute button there is a dead stop on
+                                  // the way to the track buttons.
+                                  if (defaultTargetPlatform !=
+                                      TargetPlatform.android) ...[
+                                    FocusableButton(
+                                      semanticLabel: state.muted
+                                          ? l10n.unmute
+                                          : l10n.mute,
+                                      onPressed: () => context
+                                          .read<PlayerCubit>()
+                                          .toggleMute(),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(6),
+                                        child: Icon(
+                                          state.muted
+                                              ? Icons.volume_off
+                                              : Icons.volume_up,
+                                          color: Colors.white.withValues(
+                                            alpha: 0.6,
+                                          ),
+                                          size: IconSize.md,
                                         ),
-                                        size: IconSize.md,
                                       ),
                                     ),
-                                  ),
-                                  // Volume slider (desktop only). On Android/TV volume
-                                  // is hardware-controlled, so the slider is just a
-                                  // dead focus stop — the mute button stays.
-                                  if (!Platform.isAndroid) ...[
                                     SizedBox(
                                       width: 100,
                                       child: Slider(

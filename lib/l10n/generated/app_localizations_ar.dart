@@ -334,4 +334,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String loadingAhead(int loaded, int target) {
     return 'جارٍ التحميل مسبقًا $loaded / $target ث';
   }
+
+  @override
+  String get mute => 'كتم الصوت';
+
+  @override
+  String get unmute => 'إلغاء كتم الصوت';
 }
