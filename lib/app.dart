@@ -43,7 +43,13 @@ class NoorApp extends StatelessWidget {
                   hyperlegible: a11y.hyperlegibleFont,
                   rtl: rtl,
                 ),
-                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                localizationsDelegates: const [
+                  ...AppLocalizations.localizationsDelegates,
+                  // The generated list registers flutter_localizations'
+                  // Material strings, a different type from material_ui's,
+                  // so in Arabic AppBars and dialogs found none and threw.
+                  ...GlobalMaterialLocalizations.delegates,
+                ],
                 supportedLocales: AppLocalizations.supportedLocales,
                 builder: (context, child) {
                   final mq = MediaQuery.of(context);
