@@ -146,6 +146,18 @@ class _HomeView extends StatelessWidget {
   }
 }
 
+/// The banner's movie: one with artwork, a different one each day. Always
+/// the provider's first title made the banner a fixture nobody looked at.
+@visibleForTesting
+VodItem featuredMovie(List<VodItem> movies, DateTime now) {
+  final withArt = movies.where((m) => m.posterUrl != null).toList();
+  final pool = withArt.isEmpty ? movies : withArt;
+  final day = DateTime.utc(now.year, now.month, now.day)
+      .difference(DateTime.utc(2000))
+      .inDays;
+  return pool[day % pool.length];
+}
+
 class _HeroBanner extends StatelessWidget {
   const _HeroBanner({
     required this.movies,
@@ -161,7 +173,7 @@ class _HeroBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     if (movies.isEmpty) return const SizedBox.shrink();
 
-    final featured = movies.first;
+    final featured = featuredMovie(movies, DateTime.now());
     final l10n = AppLocalizations.of(context)!;
     final p = context.palette;
     final textTheme = Theme.of(context).textTheme;

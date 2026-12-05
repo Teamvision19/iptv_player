@@ -119,4 +119,23 @@ void main() {
     // At least one autofocused FocusableButton must exist.
     expect(playBtns, findsAtLeastNWidgets(1));
   });
+
+  test('banner movie: has artwork, changes by day, same all day', () {
+    VodItem m(String id, {bool art = true}) => VodItem(
+      id: id,
+      playlistId: 'p1',
+      title: id,
+      streamUrl: 'http://x/$id',
+      posterUrl: art ? 'http://x/$id.jpg' : null,
+    );
+    final movies = [m('a', art: false), m('b'), m('c'), m('d')];
+    final morning = featuredMovie(movies, DateTime(2026, 12, 4, 8));
+    expect(morning.posterUrl, isNotNull);
+    expect(featuredMovie(movies, DateTime(2026, 12, 4, 23)), morning);
+    final week = {
+      for (var d = 1; d <= 7; d++) featuredMovie(movies, DateTime(2026, 12, d)),
+    };
+    expect(week.length, 3);
+    expect(featuredMovie([m('a', art: false)], DateTime(2026)).id, 'a');
+  });
 }
