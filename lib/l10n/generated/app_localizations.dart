@@ -688,6 +688,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove from Continue Watching'**
   String get removeFromContinueWatching;
+
+  /// No description provided for @playlistActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist options'**
+  String get playlistActions;
+
+  /// No description provided for @refreshNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh now'**
+  String get refreshNow;
+
+  /// No description provided for @deletePlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete playlist'**
+  String get deletePlaylist;
+
+  /// No description provided for @deletePlaylistTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}?'**
+  String deletePlaylistTitle(String name);
+
+  /// No description provided for @deletePlaylistBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its channels, movies, series, progress and favorites are removed from this device.'**
+  String get deletePlaylistBody;
+
+  /// No description provided for @updating.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating…'**
+  String get updating;
+
+  /// No description provided for @updateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update. Check the connection and try again.'**
+  String get updateFailed;
+
+  /// No description provided for @typeXtream.
+  ///
+  /// In en, this message translates to:
+  /// **'Xtream Codes'**
+  String get typeXtream;
+
+  /// No description provided for @typeM3u.
+  ///
+  /// In en, this message translates to:
+  /// **'M3U playlist'**
+  String get typeM3u;
+
+  /// No description provided for @typeUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaded file'**
+  String get typeUpload;
 }
 
 class _AppLocalizationsDelegate

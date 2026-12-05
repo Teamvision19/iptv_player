@@ -331,4 +331,37 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get removeFromContinueWatching => 'إزالة من متابعة المشاهدة';
+
+  @override
+  String get playlistActions => 'خيارات قائمة التشغيل';
+
+  @override
+  String get refreshNow => 'تحديث الآن';
+
+  @override
+  String get deletePlaylist => 'حذف قائمة التشغيل';
+
+  @override
+  String deletePlaylistTitle(String name) {
+    return 'حذف $name؟';
+  }
+
+  @override
+  String get deletePlaylistBody =>
+      'ستُحذف قنواتها وأفلامها ومسلسلاتها وتقدّم المشاهدة والمفضلة من هذا الجهاز.';
+
+  @override
+  String get updating => 'جارٍ التحديث…';
+
+  @override
+  String get updateFailed => 'تعذّر التحديث. تحقّق من الاتصال وحاول مرة أخرى.';
+
+  @override
+  String get typeXtream => 'Xtream Codes';
+
+  @override
+  String get typeM3u => 'قائمة M3U';
+
+  @override
+  String get typeUpload => 'ملف مرفوع';
 }

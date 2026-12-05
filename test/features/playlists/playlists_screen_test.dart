@@ -45,4 +45,34 @@ void main() {
     );
     expect(autofocused, findsAtLeastNWidgets(1));
   });
+
+  testWidgets('⋮ opens options; Delete asks first and Cancel keeps it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_buildTestApp());
+    await tester.pumpAndSettle();
+    final name = find.text('My Playlist');
+    expect(name, findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Refresh now'), findsOneWidget);
+    await tester.tap(find.text('Delete playlist'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delete My Playlist?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(name, findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete playlist'));
+    await tester.pumpAndSettle();
+    // The confirm button is the second "Delete playlist" (dialog title is
+    // "Delete …?", the options dialog is closed).
+    await tester.tap(find.text('Delete playlist').last);
+    await tester.pumpAndSettle();
+    expect(name, findsNothing);
+  });
 }

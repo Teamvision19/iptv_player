@@ -333,4 +333,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get removeFromContinueWatching => 'Remove from Continue Watching';
+
+  @override
+  String get playlistActions => 'Playlist options';
+
+  @override
+  String get refreshNow => 'Refresh now';
+
+  @override
+  String get deletePlaylist => 'Delete playlist';
+
+  @override
+  String deletePlaylistTitle(String name) {
+    return 'Delete $name?';
+  }
+
+  @override
+  String get deletePlaylistBody =>
+      'Its channels, movies, series, progress and favorites are removed from this device.';
+
+  @override
+  String get updating => 'Updating…';
+
+  @override
+  String get updateFailed =>
+      'Couldn\'t update. Check the connection and try again.';
+
+  @override
+  String get typeXtream => 'Xtream Codes';
+
+  @override
+  String get typeM3u => 'M3U playlist';
+
+  @override
+  String get typeUpload => 'Uploaded file';
 }

@@ -184,5 +184,22 @@
   "liveBadge": "LIVE",
   "itemUnavailable": "This is no longer available.",
   "cancel": "Cancel",
-  "removeFromContinueWatching": "Remove from Continue Watching"
+  "removeFromContinueWatching": "Remove from Continue Watching",
+  "playlistActions": "Playlist options",
+  "refreshNow": "Refresh now",
+  "deletePlaylist": "Delete playlist",
+  "deletePlaylistTitle": "Delete {name}?",
+  "@deletePlaylistTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deletePlaylistBody": "Its channels, movies, series, progress and favorites are removed from this device.",
+  "updating": "Updating…",
+  "updateFailed": "Couldn't update. Check the connection and try again.",
+  "typeXtream": "Xtream Codes",
+  "typeM3u": "M3U playlist",
+  "typeUpload": "Uploaded file"
 }

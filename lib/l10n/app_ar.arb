@@ -98,5 +98,15 @@
   "liveBadge": "مباشر",
   "itemUnavailable": "لم يعد هذا متاحًا.",
   "cancel": "إلغاء",
-  "removeFromContinueWatching": "إزالة من متابعة المشاهدة"
+  "removeFromContinueWatching": "إزالة من متابعة المشاهدة",
+  "playlistActions": "خيارات قائمة التشغيل",
+  "refreshNow": "تحديث الآن",
+  "deletePlaylist": "حذف قائمة التشغيل",
+  "deletePlaylistTitle": "حذف {name}؟",
+  "deletePlaylistBody": "ستُحذف قنواتها وأفلامها ومسلسلاتها وتقدّم المشاهدة والمفضلة من هذا الجهاز.",
+  "updating": "جارٍ التحديث…",
+  "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مرة أخرى.",
+  "typeXtream": "Xtream Codes",
+  "typeM3u": "قائمة M3U",
+  "typeUpload": "ملف مرفوع"
 }
