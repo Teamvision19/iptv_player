@@ -312,4 +312,33 @@ void main() {
     await tester.pumpWidget(card(true));
     expect(find.byIcon(Icons.favorite), findsOneWidget);
   });
+
+  testWidgets('a tile a few pixels short shrinks the poster, not the title', (
+    tester,
+  ) async {
+    // 120 px wide: poster 114 x 171 + 6 gutter + text ~40. Give 8 px less.
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: buildTheme(
+          palette: AppPalette.standard,
+          hyperlegible: false,
+          rtl: false,
+        ),
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 120,
+              height: 209,
+              child: PosterCard(title: 'Dune', subtitle: '2021', onTap: () {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('2021'), findsOneWidget);
+  });
 }
