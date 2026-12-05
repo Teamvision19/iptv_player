@@ -94,5 +94,10 @@
   "subtitles": "الترجمة",
   "subtitlesOff": "إيقاف",
   "trackNumber": "المسار {number}",
-  "subtitlesWhenAvailable": "اعرض الترجمة عندما تتوفر للفيديو"
+  "subtitlesWhenAvailable": "اعرض الترجمة عندما تتوفر للفيديو",
+  "continueWatching": "متابعة المشاهدة",
+  "showPassword": "إظهار كلمة المرور",
+  "hidePassword": "إخفاء كلمة المرور",
+  "liveBadge": "مباشر",
+  "itemUnavailable": "لم يعد هذا متاحًا."
 }

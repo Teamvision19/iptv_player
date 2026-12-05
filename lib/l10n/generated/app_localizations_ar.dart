@@ -318,4 +318,19 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get subtitlesWhenAvailable => 'اعرض الترجمة عندما تتوفر للفيديو';
+
+  @override
+  String get continueWatching => 'متابعة المشاهدة';
+
+  @override
+  String get showPassword => 'إظهار كلمة المرور';
+
+  @override
+  String get hidePassword => 'إخفاء كلمة المرور';
+
+  @override
+  String get liveBadge => 'مباشر';
+
+  @override
+  String get itemUnavailable => 'لم يعد هذا متاحًا.';
 }

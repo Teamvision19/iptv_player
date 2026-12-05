@@ -180,5 +180,10 @@
       }
     }
   },
-  "subtitlesWhenAvailable": "Show subtitles when a video has them"
+  "subtitlesWhenAvailable": "Show subtitles when a video has them",
+  "continueWatching": "Continue Watching",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "liveBadge": "LIVE",
+  "itemUnavailable": "This is no longer available."
 }

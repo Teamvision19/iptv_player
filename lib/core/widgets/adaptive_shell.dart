@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'breakpoints.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 /// A navigation destination for the adaptive shell.
 class NavDestinationData {
@@ -303,9 +304,11 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                                 children: [
                                   if (widget.onOpenPlaylists != null)
                                     Tooltip(
-                                      message: 'Playlists',
+                                      message: AppLocalizations.of(context)!
+                                          .playlists,
                                       child: Semantics(
-                                        label: 'Playlists',
+                                        label: AppLocalizations.of(context)!
+                                            .playlists,
                                         button: true,
                                         child: IconButton(
                                           visualDensity: VisualDensity.compact,
@@ -316,9 +319,11 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                                     ),
                                   if (widget.onOpenSettings != null)
                                     Tooltip(
-                                      message: 'Settings',
+                                      message: AppLocalizations.of(context)!
+                                          .settings,
                                       child: Semantics(
-                                        label: 'Settings',
+                                        label: AppLocalizations.of(context)!
+                                            .settings,
                                         button: true,
                                         child: IconButton(
                                           visualDensity: VisualDensity.compact,
@@ -371,9 +376,9 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                     const Spacer(),
                     if (widget.onOpenPlaylists != null)
                       Tooltip(
-                        message: 'Playlists',
+                        message: AppLocalizations.of(context)!.playlists,
                         child: Semantics(
-                          label: 'Playlists',
+                          label: AppLocalizations.of(context)!.playlists,
                           button: true,
                           child: IconButton(
                             visualDensity: VisualDensity.compact,
@@ -384,9 +389,9 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                       ),
                     if (widget.onOpenSettings != null)
                       Tooltip(
-                        message: 'Settings',
+                        message: AppLocalizations.of(context)!.settings,
                         child: Semantics(
-                          label: 'Settings',
+                          label: AppLocalizations.of(context)!.settings,
                           button: true,
                           child: IconButton(
                             visualDensity: VisualDensity.compact,

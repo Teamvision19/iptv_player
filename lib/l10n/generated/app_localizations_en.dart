@@ -320,4 +320,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subtitlesWhenAvailable => 'Show subtitles when a video has them';
+
+  @override
+  String get continueWatching => 'Continue Watching';
+
+  @override
+  String get showPassword => 'Show password';
+
+  @override
+  String get hidePassword => 'Hide password';
+
+  @override
+  String get liveBadge => 'LIVE';
+
+  @override
+  String get itemUnavailable => 'This is no longer available.';
 }

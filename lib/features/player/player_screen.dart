@@ -27,7 +27,7 @@ class _LivePill extends StatelessWidget {
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
-        'LIVE',
+        AppLocalizations.of(context)!.liveBadge,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
           color: Colors.white,
           fontWeight: FontWeight.w700,

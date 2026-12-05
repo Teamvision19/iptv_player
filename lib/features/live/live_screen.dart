@@ -132,7 +132,7 @@ class _LiveViewState extends State<_LiveView> {
           Padding(
             padding: const EdgeInsets.only(right: 16),
             child: LiveBadge(
-              label: 'LIVE',
+              label: l10n.liveBadge,
               reduceMotion: context
                   .watch<AccessibilityCubit>()
                   .state

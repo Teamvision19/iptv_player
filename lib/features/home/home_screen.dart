@@ -414,8 +414,8 @@ class _ContinueWatchingRail extends StatelessWidget {
                 subtitle = seasonNumber != null
                     ? 'S$seasonNumber · E${ep.number}'
                     : 'E${ep.number}';
-              } else if (seasonNumber != null) {
-                subtitle = 'Season $seasonNumber';
+              } else if (int.tryParse(seasonNumber ?? '') case final n?) {
+                subtitle = AppLocalizations.of(context)!.seasonNumber(n);
               } else {
                 subtitle = show.year;
               }
@@ -446,7 +446,10 @@ class _ContinueWatchingRail extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: ContentRail(title: 'Continue Watching', items: cards),
+      child: ContentRail(
+        title: AppLocalizations.of(context)!.continueWatching,
+        items: cards,
+      ),
     );
   }
 }

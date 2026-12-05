@@ -3,12 +3,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:iptv_player/core/theme/app_palette.dart';
 import 'package:iptv_player/core/theme/app_theme.dart';
 import 'package:iptv_player/core/widgets/adaptive_shell.dart';
+import 'package:iptv_player/l10n/generated/app_localizations.dart';
 
 Widget _wrap(
   Size size, {
   VoidCallback? onOpenSettings,
   VoidCallback? onOpenPlaylists,
 }) => MaterialApp(
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
   theme: buildTheme(
     palette: AppPalette.standard,
     hyperlegible: false,
@@ -111,6 +114,8 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         theme: buildTheme(
           palette: AppPalette.standard,
           hyperlegible: false,
