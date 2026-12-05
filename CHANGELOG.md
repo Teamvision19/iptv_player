@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On a slow connection, movies and episodes no longer freeze every few seconds:
   after a stall they load 30 seconds ahead first, and show how far along that is.
 - M3U playlists import from the typed URL, with their groups.
+- In Arabic, screens with a top bar and dialogs open instead of failing.
+- A video no longer stops and restarts in a loop when its buffer is already full.
 - **The remote no longer gets stuck in the player on the first or last episode.**
   With no previous (or next) button, pressing right or left from play/pause made
   the highlight vanish and every button stop responding until the controls
