@@ -152,9 +152,11 @@ class _HomeView extends StatelessWidget {
 VodItem featuredMovie(List<VodItem> movies, DateTime now) {
   final withArt = movies.where((m) => m.posterUrl != null).toList();
   final pool = withArt.isEmpty ? movies : withArt;
-  final day = DateTime.utc(now.year, now.month, now.day)
-      .difference(DateTime.utc(2000))
-      .inDays;
+  final day = DateTime.utc(
+    now.year,
+    now.month,
+    now.day,
+  ).difference(DateTime.utc(2000)).inDays;
   return pool[day % pool.length];
 }
 
@@ -363,81 +365,84 @@ class _ContinueWatchingRail extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<HomeCubit>();
 
-    final cards = items.map((progress) {
-      final progress0 = progress.durationSec > 0
-          ? progress.positionSec / progress.durationSec
-          : 0.0;
+    final cards = items
+        .map<Widget?>((progress) {
+          final progress0 = progress.durationSec > 0
+              ? progress.positionSec / progress.durationSec
+              : 0.0;
 
-      Widget card;
+          Widget card;
 
-      // Try to find the matching movie
-      final movie = movies.cast<VodItem?>().firstWhere(
-        (m) =>
-            m?.id == progress.itemKey || 'movie:${m?.id}' == progress.itemKey,
-        orElse: () => null,
-      );
-      if (movie != null) {
-        card = PosterCard(
-          title: movie.title,
-          subtitle: movie.year,
-          imageUrl: movie.posterUrl,
-          progress: progress0.clamp(0.0, 1.0),
-          remainingSec: progress.remainingSec,
-          onTap: () => onOpenMovie(movie),
-        );
-      } else {
-        // Resolve a series either from a direct series key, or from an episode
-        // key `episode:<playlistId>:series:<sid>:season:<n>:ep:<id>` — the
-        // series id is the segment before ':season:', and the season number
-        // sits between ':season:' and ':ep:'.
-        final (seriesId, seasonNumber) = resolveContinueWatchingSeriesRef(
-          progress.itemKey,
-        );
-        final show = seriesId == null
-            ? null
-            : series.cast<Series?>().firstWhere(
-                (s) => s?.id == seriesId,
-                orElse: () => null,
-              );
-        if (show != null) {
-          // Prefer "S{season} · E{number}" when the episode is cached locally,
-          // else fall back to the season, else the year.
-          final ep = progress.itemKey.startsWith('episode:')
-              ? episodesById[progress.itemKey.substring('episode:'.length)]
-              : null;
-          String? subtitle;
-          if (ep != null) {
-            subtitle = seasonNumber != null
-                ? 'S$seasonNumber · E${ep.number}'
-                : 'E${ep.number}';
-          } else if (seasonNumber != null) {
-            subtitle = 'Season $seasonNumber';
+          // Try to find the matching movie
+          final movie = movies.cast<VodItem?>().firstWhere(
+            (m) =>
+                m?.id == progress.itemKey ||
+                'movie:${m?.id}' == progress.itemKey,
+            orElse: () => null,
+          );
+          if (movie != null) {
+            card = PosterCard(
+              title: movie.title,
+              subtitle: movie.year,
+              imageUrl: movie.posterUrl,
+              progress: progress0.clamp(0.0, 1.0),
+              remainingSec: progress.remainingSec,
+              onTap: () => onOpenMovie(movie),
+            );
           } else {
-            subtitle = show.year;
+            // Resolve a series either from a direct series key, or from an episode
+            // key `episode:<playlistId>:series:<sid>:season:<n>:ep:<id>` — the
+            // series id is the segment before ':season:', and the season number
+            // sits between ':season:' and ':ep:'.
+            final (seriesId, seasonNumber) = resolveContinueWatchingSeriesRef(
+              progress.itemKey,
+            );
+            final show = seriesId == null
+                ? null
+                : series.cast<Series?>().firstWhere(
+                    (s) => s?.id == seriesId,
+                    orElse: () => null,
+                  );
+            if (show != null) {
+              // Prefer "S{season} · E{number}" when the episode is cached locally,
+              // else fall back to the season, else the year.
+              final ep = progress.itemKey.startsWith('episode:')
+                  ? episodesById[progress.itemKey.substring('episode:'.length)]
+                  : null;
+              String? subtitle;
+              if (ep != null) {
+                subtitle = seasonNumber != null
+                    ? 'S$seasonNumber · E${ep.number}'
+                    : 'E${ep.number}';
+              } else if (seasonNumber != null) {
+                subtitle = 'Season $seasonNumber';
+              } else {
+                subtitle = show.year;
+              }
+              card = PosterCard(
+                title: show.title,
+                subtitle: subtitle,
+                imageUrl: show.posterUrl,
+                progress: progress0.clamp(0.0, 1.0),
+                remainingSec: progress.remainingSec,
+                onTap: () => onOpenSeries(show),
+              );
+            } else {
+              // Gone from the playlist: a card would show its internal key and
+              // open nothing.
+              return null;
+            }
           }
-          card = PosterCard(
-            title: show.title,
-            subtitle: subtitle,
-            imageUrl: show.posterUrl,
-            progress: progress0.clamp(0.0, 1.0),
-            remainingSec: progress.remainingSec,
-            onTap: () => onOpenSeries(show),
-          );
-        } else {
-          card = PosterCard(
-            title: progress.itemKey,
-            progress: progress0.clamp(0.0, 1.0),
-            remainingSec: progress.remainingSec,
-            onTap: () {},
-          );
-        }
-      }
 
-      return GestureDetector(
-        onLongPress: () => cubit.removeFromContinueWatching(progress.itemKey),
-        child: card,
-      );
-    }).toList();
+          return GestureDetector(
+            onLongPress: () =>
+                cubit.removeFromContinueWatching(progress.itemKey),
+            child: card,
+          );
+        })
+        .nonNulls
+        .toList();
+    if (cards.isEmpty) return const SizedBox.shrink();
 
     return Padding(
       padding: const EdgeInsets.only(top: 8),

@@ -5,6 +5,7 @@ import 'package:iptv_player/core/theme/app_palette.dart';
 import 'package:iptv_player/core/theme/app_theme.dart';
 import 'package:iptv_player/core/widgets/focusable_button.dart';
 import 'package:iptv_player/data/models/models.dart';
+import 'package:iptv_player/data/repositories/repositories.dart';
 import 'package:iptv_player/features/home/home_screen.dart';
 import 'package:iptv_player/l10n/generated/app_localizations.dart';
 
@@ -137,5 +138,27 @@ void main() {
     };
     expect(week.length, 3);
     expect(featuredMovie([m('a', art: false)], DateTime(2026)).id, 'a');
+  });
+
+  testWidgets('Continue Watching skips items gone from the playlist', (
+    tester,
+  ) async {
+    final playback = sl<PlaybackRepository>();
+    for (final key in ['movie:m2', 'movie:gone']) {
+      await playback.saveProgress(
+        WatchProgress(
+          itemKey: key,
+          playlistId: 'p1',
+          kind: MediaKind.movie,
+          positionSec: 600,
+          durationSec: 6000,
+          updatedAt: DateTime(2026, 12, 4),
+        ),
+      );
+    }
+    await _pumpAndIgnoreOverflow(tester, _buildTestApp());
+
+    expect(find.text('Continue Watching'), findsOneWidget);
+    expect(find.text('movie:gone'), findsNothing);
   });
 }
