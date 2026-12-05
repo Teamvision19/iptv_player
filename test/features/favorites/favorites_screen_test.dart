@@ -53,7 +53,7 @@ void main() {
     // Empty state message text
     expect(
       find.textContaining(
-        'Items you add to My List will appear here.',
+        'Movies and series you add to Favorites appear here.',
         skipOffstage: false,
       ),
       findsOneWidget,

@@ -43,22 +43,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get play => 'تشغيل';
 
   @override
-  String get myList => 'قائمتي';
-
-  @override
   String get noSynopsis => 'لا يوجد ملخص متاح.';
 
   @override
   String get noEpisodes => 'لا توجد حلقات متاحة لهذا المسلسل.';
 
   @override
-  String get addToMyList => 'أضف إلى قائمتي';
-
-  @override
-  String get removeFromMyList => 'إزالة من قائمتي';
-
-  @override
-  String get favoritesEmptyHint => 'العناصر التي تضيفها إلى قائمتي ستظهر هنا.';
+  String get favoritesEmptyHint =>
+      'الأفلام والمسلسلات التي تضيفها إلى المفضلة تظهر هنا.';
 
   @override
   String get moreInfo => 'المزيد';

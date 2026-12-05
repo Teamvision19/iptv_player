@@ -43,22 +43,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get play => 'Play';
 
   @override
-  String get myList => 'My List';
-
-  @override
   String get noSynopsis => 'No synopsis available.';
 
   @override
   String get noEpisodes => 'No episodes available for this series.';
 
   @override
-  String get addToMyList => 'Add to My List';
-
-  @override
-  String get removeFromMyList => 'Remove from My List';
-
-  @override
-  String get favoritesEmptyHint => 'Items you add to My List will appear here.';
+  String get favoritesEmptyHint =>
+      'Movies and series you add to Favorites appear here.';
 
   @override
   String get moreInfo => 'More Info';
