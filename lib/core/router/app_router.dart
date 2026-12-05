@@ -126,6 +126,16 @@ GoRouter buildRouter() {
                 path: '/home',
                 builder: (context, state) => HomeScreen(
                   onOpenMovie: (m) => context.push('/details/movie', extra: m),
+                  onPlayMovie: (m) => context.push(
+                    '/player',
+                    extra: PlayerArgs(
+                      itemKey: 'movie:${m.id}',
+                      url: m.streamUrl,
+                      title: m.title,
+                      kind: MediaKind.movie,
+                      playlistId: m.playlistId,
+                    ),
+                  ),
                   onOpenSeries: (s) =>
                       context.push('/details/series', extra: s),
                   onAddPlaylist: () => context.push('/import'),

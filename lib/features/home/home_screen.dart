@@ -20,11 +20,16 @@ class HomeScreen extends StatelessWidget {
     required this.onOpenMovie,
     required this.onOpenSeries,
     required this.onAddPlaylist,
+    this.onPlayMovie,
   });
 
   final void Function(VodItem) onOpenMovie;
   final void Function(Series) onOpenSeries;
   final VoidCallback onAddPlaylist;
+
+  /// Plays a movie straight away (the banner's Play); falls back to opening
+  /// its details when not given.
+  final void Function(VodItem)? onPlayMovie;
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +41,7 @@ class HomeScreen extends StatelessWidget {
       )..load(),
       child: _HomeView(
         onOpenMovie: onOpenMovie,
+        onPlayMovie: onPlayMovie ?? onOpenMovie,
         onOpenSeries: onOpenSeries,
         onAddPlaylist: onAddPlaylist,
       ),
@@ -46,11 +52,13 @@ class HomeScreen extends StatelessWidget {
 class _HomeView extends StatelessWidget {
   const _HomeView({
     required this.onOpenMovie,
+    required this.onPlayMovie,
     required this.onOpenSeries,
     required this.onAddPlaylist,
   });
 
   final void Function(VodItem) onOpenMovie;
+  final void Function(VodItem) onPlayMovie;
   final void Function(Series) onOpenSeries;
   final VoidCallback onAddPlaylist;
 
@@ -100,6 +108,7 @@ class _HomeView extends StatelessWidget {
               child: _HeroBanner(
                 movies: state.movies,
                 onOpenMovie: onOpenMovie,
+                onPlayMovie: onPlayMovie,
               ),
             ),
             if (state.continueWatching.isNotEmpty)
@@ -138,10 +147,15 @@ class _HomeView extends StatelessWidget {
 }
 
 class _HeroBanner extends StatelessWidget {
-  const _HeroBanner({required this.movies, required this.onOpenMovie});
+  const _HeroBanner({
+    required this.movies,
+    required this.onOpenMovie,
+    required this.onPlayMovie,
+  });
 
   final List<VodItem> movies;
   final void Function(VodItem) onOpenMovie;
+  final void Function(VodItem) onPlayMovie;
 
   @override
   Widget build(BuildContext context) {
@@ -214,7 +228,7 @@ class _HeroBanner extends StatelessWidget {
                       FocusableButton(
                         autofocus: true,
                         semanticLabel: l10n.play,
-                        onPressed: () => onOpenMovie(featured),
+                        onPressed: () => onPlayMovie(featured),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 24,

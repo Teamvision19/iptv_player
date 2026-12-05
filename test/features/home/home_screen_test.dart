@@ -14,6 +14,7 @@ Widget _buildTestApp({
   void Function(VodItem)? onOpenMovie,
   void Function(Series)? onOpenSeries,
   VoidCallback? onAddPlaylist,
+  void Function(VodItem)? onPlayMovie,
 }) {
   return MaterialApp(
     theme: buildTheme(
@@ -27,6 +28,7 @@ Widget _buildTestApp({
       onOpenMovie: onOpenMovie ?? (_) {},
       onOpenSeries: onOpenSeries ?? (_) {},
       onAddPlaylist: onAddPlaylist ?? () {},
+      onPlayMovie: onPlayMovie,
     ),
   );
 }
@@ -83,28 +85,25 @@ void main() {
     expect(find.text('Live', skipOffstage: false), findsNothing);
   });
 
-  testWidgets('HomeScreen tapping Play button triggers onOpenMovie', (
-    tester,
-  ) async {
-    VodItem? tappedMovie;
+  testWidgets('banner Play plays; More Info opens details', (tester) async {
+    VodItem? played;
+    VodItem? opened;
     await _pumpAndIgnoreOverflow(
       tester,
-      _buildTestApp(onOpenMovie: (m) => tappedMovie = m),
+      _buildTestApp(
+        onPlayMovie: (m) => played = m,
+        onOpenMovie: (m) => opened = m,
+      ),
     );
 
-    final playFinder = find.text('Play');
-    expect(playFinder, findsAtLeastNWidgets(1));
+    await tester.tap(find.text('Play').first);
+    await tester.pump();
+    expect(played, isNotNull);
+    expect(opened, isNull);
 
-    final previousHandler = FlutterError.onError;
-    FlutterError.onError = (FlutterErrorDetails details) {
-      if (details.exceptionAsString().contains('overflowed')) return;
-      previousHandler?.call(details);
-    };
-    await tester.tap(playFinder.first);
-    await tester.pumpAndSettle();
-    FlutterError.onError = previousHandler;
-
-    expect(tappedMovie, isNotNull);
+    await tester.tap(find.text('More Info').first);
+    await tester.pump();
+    expect(opened, played);
   });
 
   testWidgets('HomeScreen hero Play button has autofocus: true', (
