@@ -372,6 +372,7 @@ class _ContinueWatchingRail extends StatelessWidget {
               : 0.0;
 
           Widget card;
+          void remove() => _confirmRemove(context, cubit, progress.itemKey);
 
           // Try to find the matching movie
           final movie = movies.cast<VodItem?>().firstWhere(
@@ -382,6 +383,7 @@ class _ContinueWatchingRail extends StatelessWidget {
           );
           if (movie != null) {
             card = PosterCard(
+              onLongPress: remove,
               title: movie.title,
               subtitle: movie.year,
               imageUrl: movie.posterUrl,
@@ -420,6 +422,7 @@ class _ContinueWatchingRail extends StatelessWidget {
                 subtitle = show.year;
               }
               card = PosterCard(
+                onLongPress: remove,
                 title: show.title,
                 subtitle: subtitle,
                 imageUrl: show.posterUrl,
@@ -434,11 +437,7 @@ class _ContinueWatchingRail extends StatelessWidget {
             }
           }
 
-          return GestureDetector(
-            onLongPress: () =>
-                cubit.removeFromContinueWatching(progress.itemKey),
-            child: card,
-          );
+          return card;
         })
         .nonNulls
         .toList();
@@ -452,6 +451,56 @@ class _ContinueWatchingRail extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Holding OK on a card (long press on touch) asks before removing it from
+/// Continue Watching: its saved position goes with it.
+Future<void> _confirmRemove(
+  BuildContext context,
+  HomeCubit cubit,
+  String itemKey,
+) async {
+  final l10n = AppLocalizations.of(context)!;
+  final remove = await showDialog<bool>(
+    context: context,
+    builder: (context) {
+      final p = context.palette;
+      final tt = Theme.of(context).textTheme;
+      Widget button(String label, bool value, {bool primary = false}) =>
+          FocusableButton(
+            autofocus: !primary,
+            semanticLabel: label,
+            onPressed: () => Navigator.of(context).pop(value),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: primary ? p.accent : p.surface2,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                label,
+                style: tt.labelLarge?.copyWith(
+                  color: primary ? p.onAccent : p.fg,
+                ),
+              ),
+            ),
+          );
+      return AlertDialog(
+        backgroundColor: p.bg2,
+        title: Text(
+          l10n.removeFromContinueWatching,
+          style: tt.titleLarge?.copyWith(color: p.fg),
+        ),
+        actions: [
+          button(l10n.cancel, false),
+          button(l10n.removeFromContinueWatching, true, primary: true),
+        ],
+      );
+    },
+  );
+  if (remove ?? false) await cubit.removeFromContinueWatching(itemKey);
 }
 
 class _MoviesRail extends StatelessWidget {

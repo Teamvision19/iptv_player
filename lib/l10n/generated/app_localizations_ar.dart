@@ -325,4 +325,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get itemUnavailable => 'لم يعد هذا متاحًا.';
+
+  @override
+  String get cancel => 'إلغاء';
+
+  @override
+  String get removeFromContinueWatching => 'إزالة من متابعة المشاهدة';
 }

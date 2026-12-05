@@ -192,4 +192,52 @@ void main() {
       expect(await scaleWith(tester, reduceMotion: true), 1.0);
     });
   });
+
+  group('hold OK for a long press', () {
+    Future<(List<String>, Widget)> build(WidgetTester tester) async {
+      final calls = <String>[];
+      final w = MaterialApp(
+        theme: buildTheme(
+          palette: AppPalette.standard,
+          hyperlegible: false,
+          rtl: false,
+        ),
+        home: Scaffold(
+          body: FocusableButton(
+            autofocus: true,
+            reduceMotion: true,
+            onPressed: () => calls.add('press'),
+            onLongPress: () => calls.add('long'),
+            child: const Text('Dune'),
+          ),
+        ),
+      );
+      await tester.pumpWidget(w);
+      await tester.pump();
+      return (calls, w);
+    }
+
+    testWidgets('a short press acts on release', (tester) async {
+      final (calls, _) = await build(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
+      expect(calls, isEmpty);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
+      expect(calls, ['press']);
+    });
+
+    testWidgets('holding fires the long press only', (tester) async {
+      final (calls, _) = await build(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.select);
+      expect(calls, isEmpty, reason: 'not held long enough yet');
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 550)),
+      );
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.select);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.select);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
+      expect(calls, ['long']);
+    });
+  });
 }

@@ -676,6 +676,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This is no longer available.'**
   String get itemUnavailable;
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @removeFromContinueWatching.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from Continue Watching'**
+  String get removeFromContinueWatching;
 }
 
 class _AppLocalizationsDelegate

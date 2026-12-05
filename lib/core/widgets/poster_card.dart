@@ -39,6 +39,9 @@ class PosterCard extends StatelessWidget {
   final bool autofocus;
   final VoidCallback? onToggleFavorite;
 
+  /// Long press, or holding OK on a remote.
+  final VoidCallback? onLongPress;
+
   /// Widest the card draws; narrower when its grid tile is narrower.
   static const double width = 130;
 
@@ -55,6 +58,7 @@ class PosterCard extends StatelessWidget {
     this.isFavorite = false,
     this.autofocus = false,
     this.onToggleFavorite,
+    this.onLongPress,
   });
 
   @override
@@ -65,6 +69,7 @@ class PosterCard extends StatelessWidget {
     final showBar = !watched && fraction > 0;
     final radius = BorderRadius.circular(10);
     return FocusableButton(
+      onLongPress: onLongPress,
       semanticLabel: title,
       autofocus: autofocus,
       onPressed: onTap ?? () {},

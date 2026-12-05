@@ -327,4 +327,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get itemUnavailable => 'This is no longer available.';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get removeFromContinueWatching => 'Remove from Continue Watching';
 }

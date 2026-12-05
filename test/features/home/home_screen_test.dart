@@ -4,6 +4,7 @@ import 'package:iptv_player/core/di/injection.dart';
 import 'package:iptv_player/core/theme/app_palette.dart';
 import 'package:iptv_player/core/theme/app_theme.dart';
 import 'package:iptv_player/core/widgets/focusable_button.dart';
+import 'package:iptv_player/core/widgets/poster_card.dart';
 import 'package:iptv_player/data/models/models.dart';
 import 'package:iptv_player/data/repositories/repositories.dart';
 import 'package:iptv_player/features/home/home_screen.dart';
@@ -160,5 +161,37 @@ void main() {
 
     expect(find.text('Continue Watching'), findsOneWidget);
     expect(find.text('movie:gone'), findsNothing);
+  });
+
+  testWidgets('holding a Continue Watching card asks, then removes it', (
+    tester,
+  ) async {
+    await sl<PlaybackRepository>().saveProgress(
+      WatchProgress(
+        itemKey: 'movie:m2',
+        playlistId: 'p1',
+        kind: MediaKind.movie,
+        positionSec: 600,
+        durationSec: 6000,
+        updatedAt: DateTime(2026, 12, 4),
+      ),
+    );
+    await _pumpAndIgnoreOverflow(tester, _buildTestApp());
+    final cwCard = find.byWidgetPredicate(
+      (w) => w is PosterCard && w.onLongPress != null,
+    );
+    expect(cwCard, findsOneWidget);
+
+    await tester.longPress(cwCard);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(cwCard, findsOneWidget);
+
+    await tester.longPress(cwCard);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove from Continue Watching').last);
+    await tester.pumpAndSettle();
+    expect(cwCard, findsNothing);
   });
 }

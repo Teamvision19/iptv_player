@@ -182,5 +182,7 @@
   "showPassword": "Show password",
   "hidePassword": "Hide password",
   "liveBadge": "LIVE",
-  "itemUnavailable": "This is no longer available."
+  "itemUnavailable": "This is no longer available.",
+  "cancel": "Cancel",
+  "removeFromContinueWatching": "Remove from Continue Watching"
 }
