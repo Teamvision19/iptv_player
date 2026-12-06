@@ -11,6 +11,7 @@ import '../../features/grid/grid_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/import/import_screen.dart';
 import '../../features/live/live_screen.dart';
+import '../../features/live/multi_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
 import '../../features/player/player_screen.dart';
 import '../../features/player/video_controller.dart';
@@ -93,6 +94,7 @@ GoRouter buildRouter() {
             NavDestinationData(Icons.home_outlined, t.home),
             NavDestinationData(Icons.favorite_border, t.favorites),
             NavDestinationData(Icons.live_tv_outlined, t.live),
+            NavDestinationData(Icons.grid_view_rounded, 'Multi-Ecrã'),
             NavDestinationData(Icons.movie_outlined, t.movies),
             NavDestinationData(Icons.video_library_outlined, t.series),
             NavDestinationData(Icons.search, t.search),
@@ -197,11 +199,18 @@ GoRouter buildRouter() {
                 builder: (context, state) =>
                     SearchScreen(onOpen: (e) => _openSearchEntry(context, e)),
               ),
+                        ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/multiscreen',
+                builder: (context, state) => const MultiScreenPage(),
+              ),
             ],
           ),
         ],
       ),
-      GoRoute(
+                GoRoute(
         path: '/details/movie',
         builder: (context, state) {
           final movie = state.extra as VodItem?;
