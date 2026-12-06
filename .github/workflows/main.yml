@@ -11,12 +11,8 @@ jobs:
       - run: flutter pub get
       - run: flutter pub add --dev flutter_launcher_icons
       - run: |
-          IMG=$(ls *.png *.jpg *.jpeg 2>/dev/null | head -n 1)
-          echo "Imagem encontrada: $IMG"
-          if [ -n "$IMG" ]; then
-            printf "\nflutter_launcher_icons:\n  android: true\n  image_path: '$IMG'\n" >> pubspec.yaml
-            dart run flutter_launcher_icons
-          fi
+          printf "flutter_launcher_icons:\n  android: true\n  image_path: 'icon.png'\n" > custom_icons.yaml
+          dart run flutter_launcher_icons -f custom_icons.yaml
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
