@@ -21,47 +21,8 @@ class _IptvHttpOverrides extends HttpOverrides {
     client.userAgent = 'IPTVSmartersPlayer';
     client.badCertificateCallback =
         (X509Certificate cert, String host, int port) => true;
-    return _FailoverHttpClient(client);
+    return client;
   }
-}
-
-class _FailoverHttpClient implements HttpClient {
-  final HttpClient _inner;
-  _FailoverHttpClient(this._inner);
-
-  Uri _rewrite(Uri url) {
-    if (sl.isRegistered<RemotePanelService>()) {
-      return sl<RemotePanelService>().rewriteUri(url);
-    }
-    return url;
-  }
-
-  @override
-  Future<HttpClientRequest> getUrl(Uri url) => _inner.getUrl(_rewrite(url));
-
-  @override
-  Future<HttpClientRequest> openUrl(String method, Uri url) =>
-      _inner.openUrl(method, _rewrite(url));
-
-  @override
-  Future<HttpClientRequest> postUrl(Uri url) => _inner.postUrl(_rewrite(url));
-
-  @override
-  Future<HttpClientRequest> headUrl(Uri url) => _inner.headUrl(_rewrite(url));
-
-  @override
-  Future<HttpClientRequest> putUrl(Uri url) => _inner.putUrl(_rewrite(url));
-
-  @override
-  Future<HttpClientRequest> deleteUrl(Uri url) =>
-      _inner.deleteUrl(_rewrite(url));
-
-  @override
-  Future<HttpClientRequest> patchUrl(Uri url) =>
-      _inner.patchUrl(_rewrite(url));
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 Future<void> main() async {
