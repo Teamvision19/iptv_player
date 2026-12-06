@@ -103,7 +103,7 @@ class _PlaylistsView extends StatelessWidget {
 
               // Compliance text
               Text(
-                l10n.complianceNote,
+                'Douro Digital TV — Acesso Autorizado',
                 style: textTheme.bodySmall?.copyWith(color: p.dim),
                 textAlign: TextAlign.center,
               ),
@@ -293,7 +293,7 @@ class _PlaylistTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    playlist.serverUrl ?? typeLabel,
+                    'Douro Digital TV',
                     style: textTheme.bodySmall?.copyWith(color: p.dim),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
