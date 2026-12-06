@@ -9,8 +9,6 @@ import '../../../data/credential_store.dart';
 import '../../../data/models/models.dart';
 import '../../../data/repositories/repositories.dart';
 
-// ── State ──────────────────────────────────────────────────────────────────
-
 enum ImportTab { xtream, m3u, upload }
 
 enum ImportFailure {
@@ -59,8 +57,6 @@ class ImportState extends Equatable {
   List<Object?> get props => [tab, submitting, error, failure, done];
 }
 
-// ── Cubit ──────────────────────────────────────────────────────────────────
-
 class ImportCubit extends Cubit<ImportState> {
   final PlaylistRepository _playlists;
   final ContentRepository _content;
@@ -98,9 +94,8 @@ class ImportCubit extends Cubit<ImportState> {
         if (data.isNotEmpty && data[0]['dns_url'] != null) {
           return data[0]['dns_url'].toString().trim();
         }
-        throw Exception('Tabela configuracao vazia no Supabase');
       }
-      throw Exception('Erro Supabase (${response.statusCode}): $body');
+      return null;
     } finally {
       client.close();
     }
@@ -123,7 +118,7 @@ class ImportCubit extends Cubit<ImportState> {
         if (resolvedServerUrl == null || resolvedServerUrl.isEmpty) {
           emit(state.copyWith(
             submitting: false,
-            error: 'Não foi possível obter o DNS do painel.',
+            error: 'Não foi possível ligar ao servidor. Tente novamente.',
             failure: ImportFailure.dns,
           ));
           return;
@@ -149,9 +144,6 @@ class ImportCubit extends Cubit<ImportState> {
         await _credentials.save(id, username: cleanUser, password: cleanPass);
       }
 
-      appLog.info('import start type=${playlist.type.name} '
-          'server=${scrubUrl(resolvedServerUrl ?? '-')}');
-
       final importResult = await _content.importPlaylist(playlist);
       await importResult.when(
         ok: (_) async {
@@ -159,23 +151,18 @@ class ImportCubit extends Cubit<ImportState> {
           await addResult.when(
             ok: (_) async {
               await _playlists.setActive(playlist.id);
-              appLog.info('import ok id=$id');
               emit(state.copyWith(submitting: false, done: true));
             },
             err: (f) async {
-              appLog.error('import failed saving playlist: ${f.message}');
               emit(state.copyWith(submitting: false, error: f.message));
             },
           );
         },
         err: (f) async {
-          appLog.error('import failed fetching playlist: ${f.message} '
-              'cause=${f.cause}');
           emit(state.copyWith(
             submitting: false,
-            error:
-                'DNS: [$resolvedServerUrl] | User: [$cleanUser] | Pass: [$cleanPass] | Erro: ${f.cause}',
-            failure: null,
+            error: 'Utilizador ou palavra-passe inválidos.',
+            failure: classify(f.cause),
           ));
         },
       );
@@ -183,8 +170,8 @@ class ImportCubit extends Cubit<ImportState> {
       appLog.handle(e, st, 'import threw');
       emit(state.copyWith(
         submitting: false,
-        error: 'Erro inesperado: $e',
-        failure: null,
+        error: 'Erro de ligação. Verifique a sua internet.',
+        failure: classify(e),
       ));
     }
   }
