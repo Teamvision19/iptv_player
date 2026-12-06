@@ -1,0 +1,320 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:video_player/video_player.dart';
+
+import '../../core/di/injection.dart';
+import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_theme.dart';
+import '../../data/models/models.dart';
+import '../../data/repositories/repositories.dart';
+
+class MultiScreenPage extends StatefulWidget {
+  const MultiScreenPage({super.key});
+
+  @override
+  State<MultiScreenPage> createState() => _MultiScreenPageState();
+}
+
+class _MultiScreenPageState extends State<MultiScreenPage> {
+  int _slotsCount = 4;
+  int _activeAudioSlot = 0;
+  List<Channel> _allChannels = [];
+  bool _loading = true;
+
+  final List<Channel?> _selectedChannels = [null, null, null, null];
+  final List<VideoPlayerController?> _controllers = [null, null, null, null];
+
+  @override
+  void initState() {
+    super.initState();
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    _loadChannels();
+  }
+
+  Future<void> _loadChannels() async {
+    final active = await sl<PlaylistRepository>().active().first;
+    if (active != null) {
+      final list = await sl<ContentRepository>().channels(active.id).first;
+      if (mounted) {
+        setState(() {
+          _allChannels = list;
+          _loading = false;
+        });
+      }
+    } else if (mounted) {
+      setState(() => _loading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in _controllers) {
+      c?.dispose();
+    }
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    super.dispose();
+  }
+
+  Future<void> _setChannelForSlot(int slot, Channel channel) async {
+    final old = _controllers[slot];
+    setState(() {
+      _selectedChannels[slot] = channel;
+      _controllers[slot] = null;
+    });
+    await old?.dispose();
+
+    final ctrl = VideoPlayerController.networkUrl(Uri.parse(channel.streamUrl));
+    await ctrl.initialize();
+    await ctrl.setVolume(slot == _activeAudioSlot ? 1.0 : 0.0);
+    await ctrl.play();
+
+    if (mounted) {
+      setState(() {
+        _controllers[slot] = ctrl;
+      });
+    } else {
+      await ctrl.dispose();
+    }
+  }
+
+  void _selectAudioSlot(int slot) {
+    setState(() => _activeAudioSlot = slot);
+    for (int i = 0; i < 4; i++) {
+      _controllers[i]?.setVolume(i == slot ? 1.0 : 0.0);
+    }
+  }
+
+  Future<void> _pickChannel(int slot) async {
+    if (_allChannels.isEmpty) return;
+    final chosen = await showModalBottomSheet<Channel>(
+      context: context,
+      backgroundColor: context.palette.bg2,
+      builder: (ctx) => _ChannelPickerSheet(channels: _allChannels),
+    );
+    if (chosen != null) {
+      await _setChannelForSlot(slot, chosen);
+      _selectAudioSlot(slot);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final options = <int>[2, 3, 4];
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: p.bg,
+        toolbarHeight: 44,
+        title: const Text('Multi-Ecrã', style: TextStyle(fontSize: 16)),
+        actions: [
+          for (final count in options)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _slotsCount == count ? p.accent : p.surface2,
+                  foregroundColor: _slotsCount == count ? p.onAccent : p.fg,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                onPressed: () => setState(() => _slotsCount = count),
+                child: Text('$count Ecrãs'),
+              ),
+            ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _buildLayout(p),
+    );
+  }
+
+  Widget _buildLayout(AppPalette p) {
+    if (_slotsCount == 2) {
+      return Row(
+        children: [
+          Expanded(child: _buildSlot(0, p)),
+          Expanded(child: _buildSlot(1, p)),
+        ],
+      );
+    }
+    if (_slotsCount == 3) {
+      return Column(
+        children: [
+          Expanded(flex: 3, child: _buildSlot(0, p)),
+          Expanded(
+            flex: 2,
+            child: Row(
+              children: [
+                Expanded(child: _buildSlot(1, p)),
+                Expanded(child: _buildSlot(2, p)),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        Expanded(
+          child: Row(
+            children: [
+              Expanded(child: _buildSlot(0, p)),
+              Expanded(child: _buildSlot(1, p)),
+            ],
+          ),
+        ),
+        Expanded(
+          child: Row(
+            children: [
+              Expanded(child: _buildSlot(2, p)),
+              Expanded(child: _buildSlot(3, p)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSlot(int index, AppPalette p) {
+    final ctrl = _controllers[index];
+    final ch = _selectedChannels[index];
+    final isAudio = _activeAudioSlot == index;
+
+    return GestureDetector(
+      onTap: () {
+        if (ch == null) {
+          _pickChannel(index);
+        } else {
+          _selectAudioSlot(index);
+        }
+      },
+      onLongPress: () => _pickChannel(index),
+      child: Container(
+        margin: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          color: const Color(0xFF111111),
+          border: Border.all(
+            color: isAudio && ch != null ? p.accent : Colors.white24,
+            width: isAudio && ch != null ? 2 : 1,
+          ),
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (ctrl != null && ctrl.value.isInitialized)
+              FittedBox(
+                fit: BoxFit.contain,
+                child: SizedBox(
+                  width: ctrl.value.size.width,
+                  height: ctrl.value.size.height,
+                  child: VideoPlayer(ctrl),
+                ),
+              )
+            else if (ch != null)
+              const Center(child: CircularProgressIndicator())
+            else
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.add_circle_outline, color: p.accent, size: 34),
+                    const SizedBox(height: 6),
+                    const Text('Escolher Canal', style: TextStyle(color: Colors.white70)),
+                  ],
+                ),
+              ),
+            if (ch != null)
+              Positioned(
+                top: 6,
+                left: 8,
+                right: 8,
+                child: Row(
+                  children: [
+                    Icon(
+                      isAudio ? Icons.volume_up : Icons.volume_off,
+                      color: isAudio ? p.accent : Colors.white54,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        ch.name,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          shadows: [Shadow(blurRadius: 4, color: Colors.black)],
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => _pickChannel(index),
+                      child: const Padding(
+                        padding: EdgeInsets.all(4),
+                        child: Icon(Icons.swap_horiz, color: Colors.white, size: 18),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChannelPickerSheet extends StatefulWidget {
+  const _ChannelPickerSheet({required this.channels});
+  final List<Channel> channels;
+
+  @override
+  State<_ChannelPickerSheet> createState() => _ChannelPickerSheetState();
+}
+
+class _ChannelPickerSheetState extends State<_ChannelPickerSheet> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = widget.channels
+        .where((c) => c.name.toLowerCase().contains(_query.toLowerCase()))
+        .toList();
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: TextField(
+            style: const TextStyle(color: Colors.white),
+            decoration: const InputDecoration(
+              hintText: 'Pesquisar canal...',
+              hintStyle: TextStyle(color: Colors.white54),
+              prefixIcon: Icon(Icons.search, color: Colors.white54),
+            ),
+            onChanged: (v) => setState(() => _query = v),
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            itemCount: filtered.length,
+            itemBuilder: (ctx, i) => ListTile(
+              title: Text(filtered[i].name, style: const TextStyle(color: Colors.white)),
+              onTap: () => Navigator.of(context).pop(filtered[i]),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
