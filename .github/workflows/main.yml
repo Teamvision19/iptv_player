@@ -8,11 +8,27 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
-      - run: flutter pub get
-      - run: flutter pub add --dev flutter_launcher_icons
       - run: |
-          printf "flutter_launcher_icons:\n  android: true\n  image_path: 'icon.png'\n" > custom_icons.yaml
-          dart run flutter_launcher_icons -f custom_icons.yaml
+          python3 -c "
+          import os, glob
+          from PIL import Image
+          img = Image.open('icon.png').convert('RGBA')
+          for p in glob.glob('android/app/src/main/res/mipmap-*/ic_launcher*.png'):
+              with Image.open(p) as orig:
+                  size = orig.size
+              img.resize(size, Image.Resampling.LANCZOS).save(p)
+              print('Atualizado:', p, size)
+          " || pip install pillow && python3 -c "
+          import glob
+          from PIL import Image
+          img = Image.open('icon.png').convert('RGBA')
+          for p in glob.glob('android/app/src/main/res/mipmap-*/ic_launcher*.png'):
+              with Image.open(p) as orig:
+                  size = orig.size
+              img.resize(size, Image.Resampling.LANCZOS).save(p)
+              print('Atualizado:', p, size)
+          "
+      - run: flutter pub get
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
