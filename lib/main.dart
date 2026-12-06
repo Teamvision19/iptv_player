@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
@@ -12,7 +13,19 @@ import 'core/logging/app_logger.dart';
 import 'core/di/injection.dart';
 import 'core/sync_service.dart';
 
+class _IptvHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    final client = super.createHttpClient(context);
+    client.userAgent = 'IPTVSmartersPlayer';
+    client.badCertificateCallback =
+        (X509Certificate cert, String host, int port) => true;
+    return client;
+  }
+}
+
 Future<void> main() async {
+  HttpOverrides.global = _IptvHttpOverrides();
   WidgetsFlutterBinding.ensureInitialized();
   // Persistent file logging (adb-pullable via scripts/pull_logs.sh) — set up
   // first so early startup problems are captured too.
