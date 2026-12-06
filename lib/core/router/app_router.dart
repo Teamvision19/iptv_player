@@ -81,7 +81,7 @@ class PlayerArgs {
 GoRouter buildRouter() {
   return GoRouter(
     initialLocation: '/home',
-    redirect: (context, state) async {
+        redirect: (context, state) async {
       final path = state.uri.path;
       if (path == '/import') return null;
       final res = await sl<PlaylistRepository>().getActive();
