@@ -27,10 +27,6 @@ import '../widgets/adaptive_shell.dart';
 // Pushed-route argument classes
 // ---------------------------------------------------------------------------
 
-/// One playable entry in a player [PlayerArgs.queue] — a neighbour the player
-/// can move to with Previous/Next (an episode in the same season, or a channel
-/// in the same group). [kind] and [playlistId] are shared across the queue, so
-/// they live on [PlayerArgs], not here.
 class PlayerQueueItem {
   final String itemKey, url, title;
   final String? subtitle;
@@ -50,14 +46,7 @@ class PlayerArgs {
   final String? subtitle;
   final MediaKind kind;
   final String playlistId;
-
-  /// Browsable key for "recently viewed" (e.g. `series:<id>` when playing an
-  /// episode, so the parent series is recorded). Null falls back to [itemKey].
   final String? recentKey;
-
-  /// Ordered neighbours for Previous/Next (same season / same group). Null or a
-  /// single-item list means no queue navigation. [queueIndex] is this item's
-  /// position within it.
   final List<PlayerQueueItem>? queue;
   final int queueIndex;
 
@@ -73,8 +62,6 @@ class PlayerArgs {
     this.queueIndex = 0,
   });
 
-  /// Builds args for the queue entry at [i], carrying the same queue, kind and
-  /// playlist — used by the player's Previous/Next actions.
   PlayerArgs atQueueIndex(int i) {
     final item = queue![i];
     return PlayerArgs(
@@ -91,11 +78,17 @@ class PlayerArgs {
   }
 }
 
-/// Builds the app router: a [StatefulShellRoute] hosting the six main tabs in
-/// the [AdaptiveShell], plus pushed routes for player, details, settings, etc.
 GoRouter buildRouter() {
   return GoRouter(
     initialLocation: '/home',
+    redirect: (context, state) async {
+      final path = state.uri.path;
+      if (path == '/import') return null;
+      final res = await sl<PlaylistRepository>().getActive();
+      final hasActive = res.when(ok: (p) => p != null, err: (_) => false);
+      if (!hasActive) return '/import';
+      return null;
+    },
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -167,7 +160,6 @@ GoRouter buildRouter() {
                       title: channels[index].name,
                       kind: MediaKind.channel,
                       playlistId: channels[index].playlistId,
-                      // Next/Previous surf the channels in this group.
                       queue: [
                         for (final c in channels)
                           PlayerQueueItem(
@@ -238,14 +230,14 @@ GoRouter buildRouter() {
           return DetailsScreen.movie(
             movie,
             onBack: () => context.pop(),
-            onPlay: (m) => context.push(
+            onPlay: () => context.push(
               '/player',
               extra: PlayerArgs(
-                itemKey: 'movie:${m.id}',
-                url: m.streamUrl,
-                title: m.title,
+                itemKey: 'movie:${movie.id}',
+                url: movie.streamUrl,
+                title: movie.title,
                 kind: MediaKind.movie,
-                playlistId: m.playlistId,
+                playlistId: movie.playlistId,
               ),
             ),
           );
@@ -274,11 +266,7 @@ GoRouter buildRouter() {
                 title: episodes[index].title,
                 kind: MediaKind.episode,
                 playlistId: series.playlistId,
-                // Record the parent series (not the episode) as recently viewed.
                 recentKey: 'series:${series.id}',
-                // Next/Previous walk the whole series in order (the details
-                // screen passes every season's episodes), so Next carries on
-                // into the next season instead of stopping at its end.
                 queue: [
                   for (final ep in episodes)
                     PlayerQueueItem(
@@ -306,10 +294,6 @@ GoRouter buildRouter() {
               ),
             );
           }
-          // Previous/Next move within the queue (episodes in a season, channels
-          // in a group) by replacing this route — reusing all the player's
-          // start/save/dispose logic. Null at the ends (no wrap-around) and
-          // when there is no queue, so the buttons hide.
           final queue = a.queue;
           VoidCallback? onPrev;
           VoidCallback? onNext;
@@ -317,154 +301,3 @@ GoRouter buildRouter() {
             if (a.queueIndex > 0) {
               onPrev = () => context.replace(
                 '/player',
-                extra: a.atQueueIndex(a.queueIndex - 1),
-              );
-            }
-            if (a.queueIndex < queue.length - 1) {
-              onNext = () => context.replace(
-                '/player',
-                extra: a.atQueueIndex(a.queueIndex + 1),
-              );
-            }
-          }
-          return PlayerScreen(
-            controller: VideoPlayerControllerAdapter(),
-            // Key by queue position so `context.replace` to a neighbour tears
-            // down the old player State (and its controller) and builds a fresh
-            // one, instead of reusing the state with a stale controller.
-            key: ValueKey('player-${a.itemKey}'),
-            itemKey: a.itemKey,
-            url: a.url,
-            title: a.title,
-            subtitle: a.subtitle,
-            onBack: () => context.pop(),
-            playbackRepository: sl<PlaybackRepository>(),
-            kind: a.kind,
-            playlistId: a.playlistId,
-            recentKey: a.recentKey,
-            onPlayPrevious: onPrev,
-            onPlayNext: onNext,
-          );
-        },
-      ),
-      GoRoute(
-        path: '/settings',
-        builder: (context, state) => const SettingsScreen(),
-      ),
-      GoRoute(path: '/logs', builder: (context, state) => const LogsScreen()),
-      GoRoute(
-        path: '/playlists',
-        builder: (context, state) => PlaylistsScreen(
-          onAddPlaylist: () => context.push('/import'),
-          onSelected: (p) => context.go('/home'),
-        ),
-      ),
-      GoRoute(
-        path: '/import',
-        builder: (context, state) =>
-            ImportScreen(onImported: () => context.go('/home')),
-      ),
-      GoRoute(
-        path: '/onboarding',
-        builder: (context, state) =>
-            OnboardingScreen(onGetStarted: () => context.go('/import')),
-      ),
-    ],
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Navigation helpers
-// ---------------------------------------------------------------------------
-
-/// Opens a favorite entry by kind: series/movie → details, channel → player.
-/// Channels are marked with `badge == 'LIVE'` and carry their stream URL.
-void _openFavorite(BuildContext c, GridEntry e) {
-  if (e.badge == 'LIVE') {
-    appLog.info(
-      'open origin=favorites channel:${e.id} title="${e.title}" '
-      'url=${scrubUrl(e.streamUrl ?? '')}',
-    );
-    c.push(
-      '/player',
-      extra: PlayerArgs(
-        itemKey: 'channel:${e.id}',
-        url: e.streamUrl ?? '',
-        title: e.title,
-        kind: MediaKind.channel,
-        playlistId: e.playlistId,
-      ),
-    );
-    return;
-  }
-  _openGridEntry(c, e, origin: 'favorites');
-}
-
-void _openGridEntry(BuildContext c, GridEntry e, {String origin = 'grid'}) {
-  // Which id a screen resolved for a title is the key forensic fact when an
-  // item plays from one surface but not another (duplicate provider copies /
-  // renumbered ids).
-  appLog.info(
-    'open origin=$origin ${e.isSeries ? 'series' : 'movie'}:${e.id} '
-    'title="${e.title}"',
-  );
-  if (e.isSeries) {
-    c.push(
-      '/details/series',
-      extra: Series(
-        id: e.id,
-        playlistId: e.playlistId,
-        title: e.title,
-        posterUrl: e.posterUrl,
-      ),
-    );
-  } else {
-    c.push(
-      '/details/movie',
-      extra: VodItem(
-        id: e.id,
-        playlistId: e.playlistId,
-        title: e.title,
-        posterUrl: e.posterUrl,
-        streamUrl: e.streamUrl ?? '',
-      ),
-    );
-  }
-}
-
-void _openSearchEntry(BuildContext c, SearchEntry e) {
-  switch (e.kind) {
-    case SearchEntryKind.movie:
-      c.push(
-        '/details/movie',
-        extra: VodItem(
-          id: e.id,
-          playlistId: e.playlistId,
-          title: e.title,
-          posterUrl: e.posterUrl,
-          streamUrl: e.streamUrl ?? '',
-        ),
-      );
-    case SearchEntryKind.series:
-      c.push(
-        '/details/series',
-        extra: Series(
-          id: e.id,
-          playlistId: e.playlistId,
-          title: e.title,
-          posterUrl: e.posterUrl,
-        ),
-      );
-    case SearchEntryKind.channel:
-      c.push(
-        '/player',
-        extra: PlayerArgs(
-          itemKey: 'channel:${e.id}',
-          url: e.streamUrl ?? '',
-          title: e.title,
-          kind: MediaKind.channel,
-          playlistId: e.playlistId,
-        ),
-      );
-  }
-}
