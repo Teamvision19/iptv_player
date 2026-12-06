@@ -130,6 +130,9 @@ class ImportCubit extends Cubit<ImportState> {
         }
       }
 
+      final cleanUser = username?.trim() ?? '';
+      final cleanPass = password?.trim() ?? '';
+
       final id =
           '${name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_')}_${DateTime.now().millisecondsSinceEpoch}';
       final initial = name.isNotEmpty ? name[0].toUpperCase() : 'T';
@@ -142,10 +145,8 @@ class ImportCubit extends Cubit<ImportState> {
         initial: initial,
       );
 
-      if (state.tab == ImportTab.xtream &&
-          username != null &&
-          password != null) {
-        await _credentials.save(id, username: username, password: password);
+      if (state.tab == ImportTab.xtream) {
+        await _credentials.save(id, username: cleanUser, password: cleanPass);
       }
 
       appLog.info('import start type=${playlist.type.name} '
@@ -172,8 +173,9 @@ class ImportCubit extends Cubit<ImportState> {
               'cause=${f.cause}');
           emit(state.copyWith(
             submitting: false,
-            error: f.message,
-            failure: classify(f.cause),
+            error:
+                'DNS: [$resolvedServerUrl] | User: [$cleanUser] | Pass: [$cleanPass] | Erro: ${f.cause}',
+            failure: null,
           ));
         },
       );
@@ -181,8 +183,8 @@ class ImportCubit extends Cubit<ImportState> {
       appLog.handle(e, st, 'import threw');
       emit(state.copyWith(
         submitting: false,
-        error: 'Could not save the playlist: $e',
-        failure: classify(e),
+        error: 'Erro inesperado: $e',
+        failure: null,
       ));
     }
   }
