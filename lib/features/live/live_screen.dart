@@ -1,349 +1,320 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter/services.dart';
+import 'package:video_player/video_player.dart';
 
-import '../../core/a11y/accessibility_cubit.dart';
 import '../../core/di/injection.dart';
-import '../../core/theme/app_sizes.dart';
+import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/category_sidebar.dart';
-import '../../core/widgets/channel_tile.dart';
-import '../../core/widgets/focusable_button.dart';
-import '../../core/widgets/jump_to_letter.dart';
-import '../../core/widgets/live_badge.dart';
-import '../../core/widgets/section_app_bar.dart';
-import '../../core/widgets/status_views.dart';
 import '../../data/models/models.dart';
 import '../../data/repositories/repositories.dart';
-import '../../l10n/generated/app_localizations.dart';
-import 'channel_list_screen.dart';
-import 'cubit/live_cubit.dart';
 
-/// Display label for a group: the synthetic ones are localized here, since the
-/// cubit has no BuildContext.
-String _groupLabel(AppLocalizations l10n, ChannelGroup g) => switch (g.id) {
-  kRecentGroupId => l10n.recentlyViewed,
-  kAllGroupId => l10n.allCategory,
-  kOtherGroupId => l10n.otherCategory,
-  _ => g.name,
-};
-
-/// Minimum width (logical pixels) for the wide (sidebar + grid) layout.
-const double _kWideBreakpoint = 700.0;
-
-/// Channel tile metrics — shared by the grid delegate and the letter jump,
-/// which computes a scroll offset from them.
-
-class LiveScreen extends StatelessWidget {
-  const LiveScreen({super.key, required this.onPlayChannel});
-
-  final void Function(List<Channel> channels, int index) onPlayChannel;
+class MultiScreenPage extends StatefulWidget {
+  const MultiScreenPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => LiveCubit(
-        sl<ContentRepository>(),
-        sl<PlaylistRepository>(),
-        playback: sl<PlaybackRepository>(),
-      )..load(),
-      child: _LiveView(onPlayChannel: onPlayChannel),
-    );
+  State<MultiScreenPage> createState() => _MultiScreenPageState();
+}
+
+class _MultiScreenPageState extends State<MultiScreenPage> {
+  int _slotsCount = 4;
+  int _activeAudioSlot = 0;
+  List<Channel> _allChannels = [];
+  bool _loading = true;
+
+  final List<Channel?> _selectedChannels = [null, null, null, null];
+  final List<VideoPlayerController?> _controllers = [null, null, null, null];
+
+  @override
+  void initState() {
+    super.initState();
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    _loadChannels();
   }
-}
 
-class _LiveView extends StatefulWidget {
-  const _LiveView({required this.onPlayChannel});
-
-  final void Function(List<Channel> channels, int index) onPlayChannel;
-
-  @override
-  State<_LiveView> createState() => _LiveViewState();
-}
-
-class _LiveViewState extends State<_LiveView> {
-  final _gridController = ScrollController();
+  Future<void> _loadChannels() async {
+    final active = await sl<PlaylistRepository>().active().first;
+    if (active != null) {
+      final list = await sl<ContentRepository>().channels(active.id).first;
+      if (mounted) {
+        setState(() {
+          _allChannels = list;
+          _loading = false;
+        });
+      }
+    } else if (mounted) {
+      setState(() => _loading = false);
+    }
+  }
 
   @override
   void dispose() {
-    _gridController.dispose();
+    for (final c in _controllers) {
+      c?.dispose();
+    }
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
 
-  /// Scrolls the channel grid to the first channel starting with a letter the
-  /// user picks. Tiles are a fixed size, so the offset is arithmetic — no need
-  /// to build the intervening rows first.
-  Future<void> _jumpToLetter(List<Channel> channels) async {
-    final index = buildLetterIndex([for (final c in channels) c.name]);
-    if (index.isEmpty) return;
-    final letter = await showJumpToLetter(
-      context,
-      available: index.keys.toSet(),
-      title: AppLocalizations.of(context)!.jumpToLetter,
-    );
-    final target = letter == null ? null : index[letter];
-    if (target == null || !mounted || !_gridController.hasClients) return;
+  Future<void> _setChannelForSlot(int slot, Channel channel) async {
+    final old = _controllers[slot];
+    setState(() {
+      _selectedChannels[slot] = channel;
+      _controllers[slot] = null;
+    });
+    await old?.dispose();
 
-    final width = MediaQuery.sizeOf(context).width - CategorySidebar.width - 25;
-    final columns = (width / ChannelTile.width).ceil().clamp(1, 100);
-    final row = target ~/ columns;
-    final offset = row * (ChannelTile.height + ChannelTile.spacing);
-    _gridController.jumpTo(
-      offset.clamp(0.0, _gridController.position.maxScrollExtent),
-    );
+    final ctrl = VideoPlayerController.networkUrl(Uri.parse(channel.streamUrl));
+    await ctrl.initialize();
+    await ctrl.setVolume(slot == _activeAudioSlot ? 1.0 : 0.0);
+    await ctrl.play();
+
+    if (mounted) {
+      setState(() {
+        _controllers[slot] = ctrl;
+      });
+    } else {
+      await ctrl.dispose();
+    }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final isWide = MediaQuery.sizeOf(context).width >= _kWideBreakpoint;
-    // Narrow screens open a group on its own page, titled with its name.
-    final selectedGroup = !isWide
-        ? null
-        : context.select<LiveCubit, ChannelGroup?>((c) {
-            final s = c.state;
-            return s.groups.where((g) => g.id == s.selectedGroupId).firstOrNull;
-          });
-
-    return Scaffold(
-      backgroundColor: context.palette.bg,
-      appBar: SectionAppBar(
-        title: l10n.live,
-        location: selectedGroup == null
-            ? null
-            : _groupLabel(l10n, selectedGroup),
-        actions: [
-          BlocBuilder<LiveCubit, LiveState>(
-            builder: (context, state) {
-              if (state.channelsInGroup.isEmpty) return const SizedBox.shrink();
-              return FocusableButton(
-                semanticLabel: l10n.jumpToLetter,
-                onPressed: () => _jumpToLetter(state.channelsInGroup),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Icon(
-                    Icons.sort_by_alpha,
-                    color: context.palette.fg,
-                    size: IconSize.md,
-                  ),
-                ),
-              );
-            },
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: LiveBadge(
-              label: l10n.liveBadge,
-              reduceMotion: context
-                  .watch<AccessibilityCubit>()
-                  .state
-                  .reduceMotion,
-            ),
-          ),
-        ],
-      ),
-      body: BlocConsumer<LiveCubit, LiveState>(
-        // A new group starts at its first row: keeping the old offset left
-        // the user mid-list, as if they had reached the end.
-        listenWhen: (a, b) => a.selectedGroupId != b.selectedGroupId,
-        listener: (_, _) {
-          if (_gridController.hasClients) _gridController.jumpTo(0);
-        },
-        builder: (context, state) {
-          if (state.loading) {
-            return const LoadingState();
-          }
-
-          if (state.groups.isEmpty) {
-            return EmptyState(
-              icon: Icons.live_tv_outlined,
-              message: l10n.noChannels,
-            );
-          }
-
-          if (isWide) {
-            return _WideLayout(
-              onPlayChannel: widget.onPlayChannel,
-              gridController: _gridController,
-            );
-          } else {
-            return _NarrowLayout(onPlayChannel: widget.onPlayChannel);
-          }
-        },
-      ),
-    );
+  void _selectAudioSlot(int slot) {
+    setState(() => _activeAudioSlot = slot);
+    for (int i = 0; i < 4; i++) {
+      _controllers[i]?.setVolume(i == slot ? 1.0 : 0.0);
+    }
   }
-}
 
-// ---------------------------------------------------------------------------
-// Wide layout: sidebar (groups) + channel grid
-// ---------------------------------------------------------------------------
-
-class _WideLayout extends StatelessWidget {
-  const _WideLayout({
-    required this.onPlayChannel,
-    required this.gridController,
-  });
-
-  final void Function(List<Channel> channels, int index) onPlayChannel;
-  final ScrollController gridController;
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocBuilder<LiveCubit, LiveState>(
-      builder: (context, state) {
-        final p = context.palette;
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            CategorySidebar(
-              entries: [
-                for (final g in state.groups)
-                  (
-                    id: g.id,
-                    label: _groupLabel(AppLocalizations.of(context)!, g),
-                    count: g.count,
-                  ),
-              ],
-              selectedId: state.selectedGroupId,
-              pinnedCount: state.pinnedGroupCount,
-              recentCount: state.recentGroupCount,
-              onSelect: (id) => context.read<LiveCubit>().selectGroup(id),
-            ),
-            // Divider
-            Container(width: 1, color: p.border),
-            // ---- Channel grid ----
-            Expanded(
-              child: _ChannelGrid(
-                channels: state.channelsInGroup,
-                onPlayChannel: onPlayChannel,
-                controller: gridController,
-              ),
-            ),
-          ],
-        );
-      },
+  Future<void> _pickChannel(int slot) async {
+    if (_allChannels.isEmpty) return;
+    final chosen = await showModalBottomSheet<Channel>(
+      context: context,
+      backgroundColor: context.palette.bg2,
+      builder: (ctx) => _ChannelPickerSheet(channels: _allChannels),
     );
+    if (chosen != null) {
+      await _setChannelForSlot(slot, chosen);
+      _selectAudioSlot(slot);
+    }
   }
-}
-
-// ---------------------------------------------------------------------------
-// Narrow layout: group list; tap → ChannelListScreen
-// ---------------------------------------------------------------------------
-
-class _NarrowLayout extends StatelessWidget {
-  const _NarrowLayout({required this.onPlayChannel});
-
-  final void Function(List<Channel> channels, int index) onPlayChannel;
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocBuilder<LiveCubit, LiveState>(
-      builder: (context, state) {
-        final p = context.palette;
-        return ListView.builder(
-          itemCount: state.groups.length,
-          itemBuilder: (context, index) {
-            final group = state.groups[index];
-            final label = _groupLabel(AppLocalizations.of(context)!, group);
-            return FocusableButton(
-              autofocus: group.id == state.selectedGroupId,
-              semanticLabel: label,
-              onPressed: () {
-                final cubit = context.read<LiveCubit>();
-                cubit.selectGroup(group.id);
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ChannelListScreen(
-                      groupName: label,
-                      channels: cubit.state.channelsInGroup,
-                      onPlayChannel: onPlayChannel,
-                    ),
-                  ),
-                );
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: p.border)),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        label,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: p.fg,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${group.count}',
-                      style: Theme.of(context).textTheme.labelSmall
-                          ?.copyWith(color: p.dim),
-                    ),
-                    const SizedBox(width: 8),
-                    Icon(Icons.chevron_right, color: p.dim, size: IconSize.sm),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Shared widgets
-// ---------------------------------------------------------------------------
-
-/// Grid of channel tiles (logo / abbr + name + number).
-class _ChannelGrid extends StatelessWidget {
-  const _ChannelGrid({
-    required this.channels,
-    required this.onPlayChannel,
-    this.controller,
-  });
-
-  final List<Channel> channels;
-  final void Function(List<Channel> channels, int index) onPlayChannel;
-  final ScrollController? controller;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    if (channels.isEmpty) {
-      return Center(
-        child: Text(
-          AppLocalizations.of(context)!.noChannels,
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: p.dim),
-        ),
+    final options = <int>[2, 3, 4];
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: p.bg,
+        toolbarHeight: 44,
+        title: const Text('Multi-Ecrã', style: TextStyle(fontSize: 16)),
+        actions: [
+          for (final count in options)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _slotsCount == count ? p.accent : p.surface2,
+                  foregroundColor: _slotsCount == count ? p.onAccent : p.fg,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                onPressed: () => setState(() => _slotsCount = count),
+                child: Text('$count Ecrãs'),
+              ),
+            ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _buildLayout(p),
+    );
+  }
+
+  Widget _buildLayout(AppPalette p) {
+    if (_slotsCount == 2) {
+      return Row(
+        children: [
+          Expanded(child: _buildSlot(0, p)),
+          Expanded(child: _buildSlot(1, p)),
+        ],
       );
     }
-    return GridView.builder(
-      controller: controller,
-      padding: const EdgeInsets.all(12),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: ChannelTile.width,
-        mainAxisExtent: ChannelTile.height,
-        crossAxisSpacing: ChannelTile.spacing,
-        mainAxisSpacing: ChannelTile.spacing,
-      ),
-      itemCount: channels.length,
-      itemBuilder: (context, index) {
-        final channel = channels[index];
-        return ChannelTile(
-          name: channel.name,
-          number: channel.number,
-          logoUrl: channel.logoUrl,
-          onPlay: () => onPlayChannel(channels, index),
-        );
+    if (_slotsCount == 3) {
+      return Column(
+        children: [
+          Expanded(flex: 3, child: _buildSlot(0, p)),
+          Expanded(
+            flex: 2,
+            child: Row(
+              children: [
+                Expanded(child: _buildSlot(1, p)),
+                Expanded(child: _buildSlot(2, p)),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        Expanded(
+          child: Row(
+            children: [
+              Expanded(child: _buildSlot(0, p)),
+              Expanded(child: _buildSlot(1, p)),
+            ],
+          ),
+        ),
+        Expanded(
+          child: Row(
+            children: [
+              Expanded(child: _buildSlot(2, p)),
+              Expanded(child: _buildSlot(3, p)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSlot(int index, AppPalette p) {
+    final ctrl = _controllers[index];
+    final ch = _selectedChannels[index];
+    final isAudio = _activeAudioSlot == index;
+
+    return GestureDetector(
+      onTap: () {
+        if (ch == null) {
+          _pickChannel(index);
+        } else {
+          _selectAudioSlot(index);
+        }
       },
+      onLongPress: () => _pickChannel(index),
+      child: Container(
+        margin: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          color: const Color(0xFF111111),
+          border: Border.all(
+            color: isAudio && ch != null ? p.accent : Colors.white24,
+            width: isAudio && ch != null ? 2 : 1,
+          ),
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (ctrl != null && ctrl.value.isInitialized)
+              FittedBox(
+                fit: BoxFit.contain,
+                child: SizedBox(
+                  width: ctrl.value.size.width,
+                  height: ctrl.value.size.height,
+                  child: VideoPlayer(ctrl),
+                ),
+              )
+            else if (ch != null)
+              const Center(child: CircularProgressIndicator())
+            else
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.add_circle_outline, color: p.accent, size: 34),
+                    const SizedBox(height: 6),
+                    const Text('Escolher Canal', style: TextStyle(color: Colors.white70)),
+                  ],
+                ),
+              ),
+            if (ch != null)
+              Positioned(
+                top: 6,
+                left: 8,
+                right: 8,
+                child: Row(
+                  children: [
+                    Icon(
+                      isAudio ? Icons.volume_up : Icons.volume_off,
+                      color: isAudio ? p.accent : Colors.white54,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        ch.name,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          shadows: [Shadow(blurRadius: 4, color: Colors.black)],
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => _pickChannel(index),
+                      child: const Padding(
+                        padding: EdgeInsets.all(4),
+                        child: Icon(Icons.swap_horiz, color: Colors.white, size: 18),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChannelPickerSheet extends StatefulWidget {
+  const _ChannelPickerSheet({required this.channels});
+  final List<Channel> channels;
+
+  @override
+  State<_ChannelPickerSheet> createState() => _ChannelPickerSheetState();
+}
+
+class _ChannelPickerSheetState extends State<_ChannelPickerSheet> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = widget.channels
+        .where((c) => c.name.toLowerCase().contains(_query.toLowerCase()))
+        .toList();
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: TextField(
+            style: const TextStyle(color: Colors.white),
+            decoration: const InputDecoration(
+              hintText: 'Pesquisar canal...',
+              hintStyle: TextStyle(color: Colors.white54),
+              prefixIcon: Icon(Icons.search, color: Colors.white54),
+            ),
+            onChanged: (v) => setState(() => _query = v),
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            itemCount: filtered.length,
+            itemBuilder: (ctx, i) => ListTile(
+              title: Text(filtered[i].name, style: const TextStyle(color: Colors.white)),
+              onTap: () => Navigator.of(context).pop(filtered[i]),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
