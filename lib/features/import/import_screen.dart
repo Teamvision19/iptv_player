@@ -267,11 +267,12 @@ class _ImportViewState extends State<_ImportView> {
   void _handleSubmit(BuildContext context) {
     final cubit = context.read<ImportCubit>();
     final username = _usernameController.text.trim();
+    final password = _passwordController.text.trim();
     cubit.submit(
       name: username.isEmpty ? 'Teamvision TV' : username,
       serverUrl: '',
       username: username,
-      password: _passwordController.text,
+      password: password,
     );
   }
 }
