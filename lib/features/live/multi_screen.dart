@@ -54,9 +54,7 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
               'maxWidth': 1280,
               'maxHeight': 720,
               'tunnel': false,
-              'player': {
-                'buffer': '2000+30000',
-              },
+              'player': {'buffer': '2000+30000'},
             }
           : null,
     );
@@ -118,17 +116,13 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
       await ctrl.play();
 
       if (mounted) {
-        setState(() {
-          _controllers[slot] = ctrl;
-        });
+        setState(() => _controllers[slot] = ctrl);
       } else {
         await ctrl.dispose();
       }
     } catch (e) {
       if (mounted) {
-        setState(() {
-          _errors[slot] = 'Falha ao reproduzir: ${channel.name}';
-        });
+        setState(() => _errors[slot] = 'Falha ao reproduzir: ${channel.name}');
       }
     }
   }
@@ -197,7 +191,6 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
           : _buildLayout(p),
     );
   }
-
   Widget _buildLayout(AppPalette p) {
     if (_slotsCount == 2) {
       return Row(
@@ -333,97 +326,103 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
                           isAudio ? Icons.volume_up : Icons.volume_off,
                           color: isAudio ? p.accent : Colors.white54,
                           size: 18,
-),
-const SizedBox(width: 6),
-Expanded(
-child: Text(
-ch.name,
-style: const TextStyle(
-color: Colors.white,
-fontSize: 12,
-shadows: [
-Shadow(blurRadius: 4, color: Colors.black),
-],
-),
-overflow: TextOverflow.ellipsis,
-),
-),
-InkWell(
-onTap: () => _pickChannel(index),
-child: const Padding(
-padding: EdgeInsets.all(4),
-child: Icon(
-Icons.swap_horiz,
-color: Colors.white,
-size: 18,
-),
-),
-),
-],
-),
-),
-],
-),
-),
-),
-),
-);
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            ch.name,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              shadows: [
+                                Shadow(blurRadius: 4, color: Colors.black),
+                              ],
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        InkWell(
+                          onTap: () => _pickChannel(index),
+                          child: const Padding(
+                            padding: EdgeInsets.all(4),
+                            child: Icon(
+                              Icons.swap_horiz,
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
-}
+
 class _ChannelPickerSheet extends StatefulWidget {
-const _ChannelPickerSheet({required this.channels});
-final List channels;
-@override
-State<_ChannelPickerSheet> createState() => _ChannelPickerSheetState();
+  const _ChannelPickerSheet({required this.channels});
+
+  final List<Channel> channels;
+
+  @override
+  State<_ChannelPickerSheet> createState() => _ChannelPickerSheetState();
 }
+
 class _ChannelPickerSheetState extends State<_ChannelPickerSheet> {
-String _query = '';
-@override
-Widget build(BuildContext context) {
-final p = context.palette;
-final filtered = _query.isEmpty
-? widget.channels
-: widget.channels
-.where((c) => c.name.toLowerCase().contains(_query.toLowerCase()))
-.toList();
-return SizedBox(
-height: MediaQuery.sizeOf(context).height * 0.75,
-child: Column(
-children: [
-Padding(
-padding: const EdgeInsets.all(12),
-child: TextField(
-autofocus: false,
-style: TextStyle(color: p.fg),
-decoration: InputDecoration(
-hintText: 'Pesquisar canal...',
-hintStyle: TextStyle(color: p.fg.withValues(alpha: 0.5)),
-prefixIcon: Icon(Icons.search, color: p.fg),
-filled: true,
-fillColor: p.surface2,
-border: OutlineInputBorder(
-borderRadius: BorderRadius.circular(8),
-borderSide: BorderSide.none,
-),
-),
-onChanged: (v) => setState(() => _query = v),
-),
-),
-Expanded(
-child: ListView.builder(
-itemCount: filtered.length,
-itemBuilder: (ctx, i) {
-final ch = filtered[i];
-return ListTile(
-autofocus: i == 0,
-title: Text(ch.name, style: TextStyle(color: p.fg)),
-onTap: () => Navigator.of(context).pop(ch),
-);
-},
-),
-),
-],
-),
-);
-}
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final filtered = _query.isEmpty
+        ? widget.channels
+        : widget.channels
+            .where((c) => c.name.toLowerCase().contains(_query.toLowerCase()))
+            .toList();
+
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.75,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              autofocus: false,
+              style: TextStyle(color: p.fg),
+              decoration: InputDecoration(
+                hintText: 'Pesquisar canal...',
+                hintStyle: TextStyle(color: p.fg.withValues(alpha: 0.5)),
+                prefixIcon: Icon(Icons.search, color: p.fg),
+                filled: true,
+                fillColor: p.surface2,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+              onChanged: (v) => setState(() => _query = v),
+            ),
+          ),
+          Expanded(
+            child: ListView.builder(
+              itemCount: filtered.length,
+              itemBuilder: (ctx, i) {
+                final ch = filtered[i];
+                return ListTile(
+                  autofocus: i == 0,
+                  title: Text(ch.name, style: TextStyle(color: p.fg)),
+                  onTap: () => Navigator.of(context).pop(ch),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
