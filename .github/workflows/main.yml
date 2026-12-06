@@ -9,24 +9,42 @@ jobs:
         with:
           channel: 'stable'
       - run: |
+          pip install pillow || true
           python3 -c "
-          import os, glob
+          import os, glob, re
           from PIL import Image
-          img = Image.open('icon.png').convert('RGBA')
-          for p in glob.glob('android/app/src/main/res/mipmap-*/ic_launcher*.png'):
-              with Image.open(p) as orig:
-                  size = orig.size
-              img.resize(size, Image.Resampling.LANCZOS).save(p)
-              print('Atualizado:', p, size)
-          " || pip install pillow && python3 -c "
-          import glob
-          from PIL import Image
-          img = Image.open('icon.png').convert('RGBA')
-          for p in glob.glob('android/app/src/main/res/mipmap-*/ic_launcher*.png'):
-              with Image.open(p) as orig:
-                  size = orig.size
-              img.resize(size, Image.Resampling.LANCZOS).save(p)
-              print('Atualizado:', p, size)
+
+          if os.path.exists('icon.png'):
+              img = Image.open('icon.png').convert('RGBA')
+              # Cria pastas mipmap oficiais e grava ic_launcher.png
+              sizes = {'mipmap-mdpi': 48, 'mipmap-hdpi': 72, 'mipmap-xhdpi': 96, 'mipmap-xxhdpi': 144, 'mipmap-xxxhdpi': 192}
+              for folder, s in sizes.items():
+                  path = f'android/app/src/main/res/{folder}'
+                  os.makedirs(path, exist_ok=True)
+                  # Apaga ficheiros webp ou xml antigos na pasta
+                  for old in glob.glob(f'{path}/*'):
+                      os.remove(old)
+                  img.resize((s, s), Image.Resampling.LANCZOS).save(f'{path}/ic_launcher.png')
+              # Remove anydpi-v26 para o Android usar obrigatoriamente os nossos PNGs
+              for xml in glob.glob('android/app/src/main/res/mipmap-anydpi*/*'):
+                  os.remove(xml)
+              # Atualiza banners da Android TV em drawable
+              for p in glob.glob('android/app/src/main/res/drawable*/*'):
+                  if p.endswith(('.png', '.webp')):
+                      with Image.open(p) as orig:
+                          sz = orig.size
+                      img.resize(sz, Image.Resampling.LANCZOS).save(p)
+
+          for f in glob.glob('android/app/src/main/**/AndroidManifest.xml', recursive=True):
+              txt = open(f).read()
+              txt = re.sub(r'android:label=\"[^\"]*\"', 'android:label=\"Douro Digital TV\"', txt)
+              txt = re.sub(r'android:icon=\"[^\"]*\"', 'android:icon=\"@mipmap/ic_launcher\"', txt)
+              txt = re.sub(r'android:roundIcon=\"[^\"]*\"', 'android:icon=\"@mipmap/ic_launcher\"', txt)
+              open(f, 'w').write(txt)
+          for f in glob.glob('android/app/src/main/res/values*/strings.xml'):
+              txt = open(f).read()
+              txt = re.sub(r'<string name=\"app_name\">[^<]*</string>', '<string name=\"app_name\">Douro Digital TV</string>', txt)
+              open(f, 'w').write(txt)
           "
       - run: flutter pub get
       - run: dart run build_runner build --delete-conflicting-outputs
