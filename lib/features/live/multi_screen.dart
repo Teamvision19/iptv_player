@@ -1,5 +1,8 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:io' show Platform;
+
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:fvp/fvp.dart' as fvp;
 import 'package:video_player/video_player.dart';
 
 import '../../core/di/injection.dart';
@@ -16,6 +19,8 @@ class MultiScreenPage extends StatefulWidget {
 }
 
 class _MultiScreenPageState extends State<MultiScreenPage> {
+  static bool _fvpInitialized = false;
+
   int _slotsCount = 4;
   int _activeAudioSlot = 0;
   List<Channel> _allChannels = [];
@@ -28,12 +33,30 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
   @override
   void initState() {
     super.initState();
+    _ensureFvpRegistered();
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _loadChannels();
+  }
+
+  void _ensureFvpRegistered() {
+    if (_fvpInitialized) return;
+    fvp.registerWith(
+      options: Platform.isAndroid
+          ? {
+              'maxWidth': 1280,
+              'maxHeight': 720,
+              'tunnel': false,
+              'player': {
+                'buffer': '2000+30000',
+              },
+            }
+          : null,
+    );
+    _fvpInitialized = true;
   }
 
   Future<void> _loadChannels() async {
@@ -65,7 +88,7 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
     super.dispose();
   }
 
-    Future<void> _setChannelForSlot(int slot, Channel channel) async {
+  Future<void> _setChannelForSlot(int slot, Channel channel) async {
     final old = _controllers[slot];
     setState(() {
       _selectedChannels[slot] = channel;
@@ -77,9 +100,7 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
     try {
       final ctrl = VideoPlayerController.networkUrl(
         Uri.parse(channel.streamUrl),
-        httpHeaders: const {
-          'User-Agent': 'VLC/3.0.18 LibVLC/3.0.18',
-        },
+        viewType: VideoViewType.textureView,
         videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
       );
       await ctrl.initialize();
@@ -96,7 +117,7 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errors[slot] = 'Erro ao abrir canal: $e';
+          _errors[slot] = 'Falha ao reproduzir: ${channel.name}';
         });
       }
     }
@@ -114,6 +135,7 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
     final chosen = await showModalBottomSheet<Channel>(
       context: context,
       backgroundColor: context.palette.bg2,
+      isScrollControlled: true,
       builder: (ctx) => _ChannelPickerSheet(channels: _allChannels),
     );
     if (chosen != null) {
@@ -232,25 +254,22 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
               FittedBox(
                 fit: BoxFit.contain,
                 child: SizedBox(
-                  width: ctrl.value.size.width,
-                  height: ctrl.value.size.height,
+                  width: ctrl.value.size.width > 0 ? ctrl.value.size.width : 1280,
+                  height: ctrl.value.size.height > 0 ? ctrl.value.size.height : 720,
                   child: VideoPlayer(ctrl),
                 ),
               )
-                        else if (_errors[index] != null)
+            else if (_errors[index] != null)
               Center(
                 child: Padding(
                   padding: const EdgeInsets.all(8.0),
                   child: Text(
                     _errors[index]!,
-                    style: const TextStyle(color: Colors.redAccent, fontSize: 11),
+                    style: const TextStyle(color: Colors.redAccent, fontSize: 12),
                     textAlign: TextAlign.center,
                   ),
                 ),
               )
-            else if (ch != null)
-              const Center(child: CircularProgressIndicator())
-
             else if (ch != null)
               const Center(child: CircularProgressIndicator())
             else
@@ -260,7 +279,10 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
                   children: [
                     Icon(Icons.add_circle_outline, color: p.accent, size: 34),
                     const SizedBox(height: 6),
-                    const Text('Escolher Canal', style: TextStyle(color: Colors.white70)),
+                    const Text(
+                      'Escolher Canal',
+                      style: TextStyle(color: Colors.white70),
+                    ),
                   ],
                 ),
               ),
@@ -307,6 +329,7 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
 
 class _ChannelPickerSheet extends StatefulWidget {
   const _ChannelPickerSheet({required this.channels});
+
   final List<Channel> channels;
 
   @override
@@ -314,37 +337,52 @@ class _ChannelPickerSheet extends StatefulWidget {
 }
 
 class _ChannelPickerSheetState extends State<_ChannelPickerSheet> {
-  String _query = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final filtered = widget.channels
-        .where((c) => c.name.toLowerCase().contains(_query.toLowerCase()))
-        .toList();
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: TextField(
-            style: const TextStyle(color: Colors.white),
-            decoration: const InputDecoration(
-              hintText: 'Pesquisar canal...',
-              hintStyle: TextStyle(color: Colors.white54),
-              prefixIcon: Icon(Icons.search, color: Colors.white54),
-            ),
-            onChanged: (v) => setState(() => _query = v),
-          ),
-        ),
-        Expanded(
-          child: ListView.builder(
-            itemCount: filtered.length,
-            itemBuilder: (ctx, i) => ListTile(
-              title: Text(filtered[i].name, style: const TextStyle(color: Colors.white)),
-              onTap: () => Navigator.of(context).pop(filtered[i]),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+String _query = '';
+@override
+Widget build(BuildContext context) {
+final p = context.palette;
+final filtered = _query.isEmpty
+? widget.channels
+: widget.channels
+.where((c) => c.name.toLowerCase().contains(_query.toLowerCase()))
+.toList();
+return SizedBox(
+height: MediaQuery.sizeOf(context).height * 0.75,
+child: Column(
+children: [
+Padding(
+padding: const EdgeInsets.all(12),
+child: TextField(
+autofocus: false,
+style: TextStyle(color: p.fg),
+decoration: InputDecoration(
+hintText: 'Pesquisar canal...',
+hintStyle: TextStyle(color: p.fg.withValues(alpha: 0.5)),
+prefixIcon: Icon(Icons.search, color: p.fg),
+filled: true,
+fillColor: p.surface2,
+border: OutlineInputBorder(
+borderRadius: BorderRadius.circular(8),
+borderSide: BorderSide.none,
+),
+),
+onChanged: (v) => setState(() => _query = v),
+),
+),
+Expanded(
+child: ListView.builder(
+itemCount: filtered.length,
+itemBuilder: (ctx, i) {
+final ch = filtered[i];
+return ListTile(
+title: Text(ch.name, style: TextStyle(color: p.fg)),
+onTap: () => Navigator.of(context).pop(ch),
+);
+},
+),
+),
+],
+),
+);
+}
 }
