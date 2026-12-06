@@ -14,7 +14,6 @@ import '../../core/theme/app_theme.dart';
 import '../../data/models/models.dart';
 import '../../data/repositories/repositories.dart';
 import 'cubit/live_cubit.dart';
-import 'cubit/live_state.dart';
 
 class MultiScreenPage extends StatelessWidget {
   const MultiScreenPage({super.key});
@@ -161,7 +160,7 @@ class _MultiScreenViewState extends State<_MultiScreenView> {
 
     return BlocBuilder<LiveCubit, LiveState>(
       builder: (context, state) {
-        final channels = state.channels;
+        final channels = state.channelsInGroup;
         final isLoading = state.loading && channels.isEmpty;
 
         return Scaffold(
