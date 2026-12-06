@@ -77,14 +77,14 @@ class PlayerArgs {
 GoRouter buildRouter() {
   return GoRouter(
     initialLocation: '/home',
-    redirect: (context, state) async {
+        redirect: (context, state) async {
       final path = state.uri.path;
       if (path == '/import') return null;
-      final res = await sl<PlaylistRepository>().getActive();
-      final hasActive = res.when(ok: (p) => p != null, err: (_) => false);
-      if (!hasActive) return '/import';
+      final activePlaylist = await sl<PlaylistRepository>().active().first;
+      if (activePlaylist == null) return '/import';
       return null;
     },
+
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -216,7 +216,7 @@ GoRouter buildRouter() {
           return DetailsScreen.movie(
             movie,
             onBack: () => context.pop(),
-            onPlay: () => context.push(
+            onPlay: (m) => context.push(
               '/player',
               extra: PlayerArgs(
                 itemKey: 'movie:${movie.id}',
