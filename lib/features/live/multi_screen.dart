@@ -23,6 +23,7 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
 
   final List<Channel?> _selectedChannels = [null, null, null, null];
   final List<VideoPlayerController?> _controllers = [null, null, null, null];
+  final List<String?> _errors = [null, null, null, null];
 
   @override
   void initState() {
@@ -64,25 +65,40 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
     super.dispose();
   }
 
-  Future<void> _setChannelForSlot(int slot, Channel channel) async {
+    Future<void> _setChannelForSlot(int slot, Channel channel) async {
     final old = _controllers[slot];
     setState(() {
       _selectedChannels[slot] = channel;
       _controllers[slot] = null;
+      _errors[slot] = null;
     });
     await old?.dispose();
 
-    final ctrl = VideoPlayerController.networkUrl(Uri.parse(channel.streamUrl));
-    await ctrl.initialize();
-    await ctrl.setVolume(slot == _activeAudioSlot ? 1.0 : 0.0);
-    await ctrl.play();
+    try {
+      final ctrl = VideoPlayerController.networkUrl(
+        Uri.parse(channel.streamUrl),
+        httpHeaders: const {
+          'User-Agent': 'VLC/3.0.18 LibVLC/3.0.18',
+        },
+        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+      );
+      await ctrl.initialize();
+      await ctrl.setVolume(slot == _activeAudioSlot ? 1.0 : 0.0);
+      await ctrl.play();
 
-    if (mounted) {
-      setState(() {
-        _controllers[slot] = ctrl;
-      });
-    } else {
-      await ctrl.dispose();
+      if (mounted) {
+        setState(() {
+          _controllers[slot] = ctrl;
+        });
+      } else {
+        await ctrl.dispose();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _errors[slot] = 'Erro ao abrir canal: $e';
+        });
+      }
     }
   }
 
@@ -221,6 +237,20 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
                   child: VideoPlayer(ctrl),
                 ),
               )
+                        else if (_errors[index] != null)
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(8.0),
+                  child: Text(
+                    _errors[index]!,
+                    style: const TextStyle(color: Colors.redAccent, fontSize: 11),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              )
+            else if (ch != null)
+              const Center(child: CircularProgressIndicator())
+
             else if (ch != null)
               const Center(child: CircularProgressIndicator())
             else
