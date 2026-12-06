@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
@@ -26,6 +27,9 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
   List<Channel> _allChannels = [];
   bool _loading = true;
 
+  StreamSubscription<Playlist?>? _playlistSub;
+  StreamSubscription<List<Channel>>? _channelsSub;
+
   final List<Channel?> _selectedChannels = [null, null, null, null];
   final List<VideoPlayerController?> _controllers = [null, null, null, null];
   final List<String?> _errors = [null, null, null, null];
@@ -39,7 +43,7 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
       DeviceOrientation.landscapeRight,
     ]);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    _loadChannels();
+    _listenChannels();
   }
 
   void _ensureFvpRegistered() {
@@ -59,23 +63,29 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
     _fvpInitialized = true;
   }
 
-  Future<void> _loadChannels() async {
-    final active = await sl<PlaylistRepository>().active().first;
-    if (active != null) {
-      final list = await sl<ContentRepository>().channels(active.id).first;
-      if (mounted) {
-        setState(() {
-          _allChannels = list;
-          _loading = false;
+  void _listenChannels() {
+    _playlistSub = sl<PlaylistRepository>().active().listen((active) {
+      _channelsSub?.cancel();
+      if (active != null) {
+        _channelsSub =
+            sl<ContentRepository>().channels(active.id).listen((list) {
+          if (mounted) {
+            setState(() {
+              _allChannels = list;
+              _loading = false;
+            });
+          }
         });
+      } else if (mounted) {
+        setState(() => _loading = false);
       }
-    } else if (mounted) {
-      setState(() => _loading = false);
-    }
+    });
   }
 
   @override
   void dispose() {
+    _playlistSub?.cancel();
+    _channelsSub?.cancel();
     for (final c in _controllers) {
       c?.dispose();
     }
@@ -131,7 +141,15 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
   }
 
   Future<void> _pickChannel(int slot) async {
-    if (_allChannels.isEmpty) return;
+    if (_allChannels.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Nenhum canal carregado na lista ativa.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
     final chosen = await showModalBottomSheet<Channel>(
       context: context,
       backgroundColor: context.palette.bg2,
@@ -153,7 +171,10 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
       appBar: AppBar(
         backgroundColor: p.bg,
         toolbarHeight: 44,
-        title: const Text('Multi-Ecrã', style: TextStyle(fontSize: 16)),
+        title: Text(
+          'Multi-Ecrã (${_allChannels.length} canais)',
+          style: const TextStyle(fontSize: 16),
+        ),
         actions: [
           for (final count in options)
             Padding(
@@ -229,113 +250,132 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
     final ch = _selectedChannels[index];
     final isAudio = _activeAudioSlot == index;
 
-    return GestureDetector(
-      onTap: () {
-        if (ch == null) {
-          _pickChannel(index);
-        } else {
-          _selectAudioSlot(index);
-        }
-      },
-      onLongPress: () => _pickChannel(index),
-      child: Container(
-        margin: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          color: const Color(0xFF111111),
-          border: Border.all(
-            color: isAudio && ch != null ? p.accent : Colors.white24,
-            width: isAudio && ch != null ? 2 : 1,
-          ),
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (ctrl != null && ctrl.value.isInitialized)
-              FittedBox(
-                fit: BoxFit.contain,
-                child: SizedBox(
-                  width: ctrl.value.size.width > 0 ? ctrl.value.size.width : 1280,
-                  height: ctrl.value.size.height > 0 ? ctrl.value.size.height : 720,
-                  child: VideoPlayer(ctrl),
-                ),
-              )
-            else if (_errors[index] != null)
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Text(
-                    _errors[index]!,
-                    style: const TextStyle(color: Colors.redAccent, fontSize: 12),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              )
-            else if (ch != null)
-              const Center(child: CircularProgressIndicator())
-            else
-              Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.add_circle_outline, color: p.accent, size: 34),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Escolher Canal',
-                      style: TextStyle(color: Colors.white70),
-                    ),
-                  ],
-                ),
+    return Padding(
+      padding: const EdgeInsets.all(2),
+      child: Material(
+        color: const Color(0xFF111111),
+        child: InkWell(
+          autofocus: index == 0,
+          focusColor: p.accent.withValues(alpha: 0.25),
+          onTap: () {
+            if (ch == null) {
+              _pickChannel(index);
+            } else {
+              _selectAudioSlot(index);
+            }
+          },
+          onLongPress: () => _pickChannel(index),
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: isAudio && ch != null ? p.accent : Colors.white24,
+                width: isAudio && ch != null ? 2 : 1,
               ),
-            if (ch != null)
-              Positioned(
-                top: 6,
-                left: 8,
-                right: 8,
-                child: Row(
-                  children: [
-                    Icon(
-                      isAudio ? Icons.volume_up : Icons.volume_off,
-                      color: isAudio ? p.accent : Colors.white54,
-                      size: 18,
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (ctrl != null && ctrl.value.isInitialized)
+                  FittedBox(
+                    fit: BoxFit.contain,
+                    child: SizedBox(
+                      width: ctrl.value.size.width > 0
+                          ? ctrl.value.size.width
+                          : 1280,
+                      height: ctrl.value.size.height > 0
+                          ? ctrl.value.size.height
+                          : 720,
+                      child: VideoPlayer(ctrl),
                     ),
-                    const SizedBox(width: 6),
-                    Expanded(
+                  )
+                else if (_errors[index] != null)
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(8.0),
                       child: Text(
-                        ch.name,
+                        _errors[index]!,
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: Colors.redAccent,
                           fontSize: 12,
-                          shadows: [Shadow(blurRadius: 4, color: Colors.black)],
                         ),
-                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
                       ),
                     ),
-                    InkWell(
-                      onTap: () => _pickChannel(index),
-                      child: const Padding(
-                        padding: EdgeInsets.all(4),
-                        child: Icon(Icons.swap_horiz, color: Colors.white, size: 18),
-                      ),
+                  )
+                else if (ch != null)
+                  const Center(child: CircularProgressIndicator())
+                else
+                  Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.add_circle_outline,
+                          color: p.accent,
+                          size: 34,
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Escolher Canal',
+                          style: TextStyle(color: Colors.white70),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
+                  ),
+                if (ch != null)
+                  Positioned(
+                    top: 6,
+                    left: 8,
+                    right: 8,
+                    child: Row(
+                      children: [
+                        Icon(
+                          isAudio ? Icons.volume_up : Icons.volume_off,
+                          color: isAudio ? p.accent : Colors.white54,
+                          size: 18,
+),
+const SizedBox(width: 6),
+Expanded(
+child: Text(
+ch.name,
+style: const TextStyle(
+color: Colors.white,
+fontSize: 12,
+shadows: [
+Shadow(blurRadius: 4, color: Colors.black),
+],
+),
+overflow: TextOverflow.ellipsis,
+),
+),
+InkWell(
+onTap: () => _pickChannel(index),
+child: const Padding(
+padding: EdgeInsets.all(4),
+child: Icon(
+Icons.swap_horiz,
+color: Colors.white,
+size: 18,
+),
+),
+),
+],
+),
+),
+],
+),
+),
+),
+),
+);
 }
-
+}
 class _ChannelPickerSheet extends StatefulWidget {
-  const _ChannelPickerSheet({required this.channels});
-
-  final List<Channel> channels;
-
-  @override
-  State<_ChannelPickerSheet> createState() => _ChannelPickerSheetState();
+const _ChannelPickerSheet({required this.channels});
+final List channels;
+@override
+State<_ChannelPickerSheet> createState() => _ChannelPickerSheetState();
 }
-
 class _ChannelPickerSheetState extends State<_ChannelPickerSheet> {
 String _query = '';
 @override
@@ -375,6 +415,7 @@ itemCount: filtered.length,
 itemBuilder: (ctx, i) {
 final ch = filtered[i];
 return ListTile(
+autofocus: i == 0,
 title: Text(ch.name, style: TextStyle(color: p.fg)),
 onTap: () => Navigator.of(context).pop(ch),
 );
