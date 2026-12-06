@@ -23,10 +23,6 @@ import '../../l10n/generated/app_localizations.dart';
 import '../di/injection.dart';
 import '../widgets/adaptive_shell.dart';
 
-// ---------------------------------------------------------------------------
-// Pushed-route argument classes
-// ---------------------------------------------------------------------------
-
 class PlayerQueueItem {
   final String itemKey, url, title;
   final String? subtitle;
@@ -81,7 +77,7 @@ class PlayerArgs {
 GoRouter buildRouter() {
   return GoRouter(
     initialLocation: '/home',
-        redirect: (context, state) async {
+    redirect: (context, state) async {
       final path = state.uri.path;
       if (path == '/import') return null;
       final res = await sl<PlaylistRepository>().getActive();
@@ -112,7 +108,6 @@ GoRouter buildRouter() {
           );
         },
         branches: [
-          // /home
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -136,7 +131,6 @@ GoRouter buildRouter() {
               ),
             ],
           ),
-          // /favorites
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -146,7 +140,6 @@ GoRouter buildRouter() {
               ),
             ],
           ),
-          // /live
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -175,7 +168,6 @@ GoRouter buildRouter() {
               ),
             ],
           ),
-          // /movies
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -187,7 +179,6 @@ GoRouter buildRouter() {
               ),
             ],
           ),
-          // /series
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -199,7 +190,6 @@ GoRouter buildRouter() {
               ),
             ],
           ),
-          // /search
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -211,10 +201,6 @@ GoRouter buildRouter() {
           ),
         ],
       ),
-
-      // -----------------------------------------------------------------------
-      // Pushed routes (outside the shell)
-      // -----------------------------------------------------------------------
       GoRoute(
         path: '/details/movie',
         builder: (context, state) {
@@ -301,3 +287,134 @@ GoRouter buildRouter() {
             if (a.queueIndex > 0) {
               onPrev = () => context.replace(
                 '/player',
+                extra: a.atQueueIndex(a.queueIndex - 1),
+              );
+            }
+            if (a.queueIndex < queue.length - 1) {
+              onNext = () => context.replace(
+                '/player',
+                extra: a.atQueueIndex(a.queueIndex + 1),
+              );
+            }
+          }
+          return PlayerScreen(
+            controller: VideoPlayerControllerAdapter(),
+            key: ValueKey('player-${a.itemKey}'),
+            itemKey: a.itemKey,
+            url: a.url,
+            title: a.title,
+            subtitle: a.subtitle,
+            onBack: () => context.pop(),
+            playbackRepository: sl<PlaybackRepository>(),
+            kind: a.kind,
+            playlistId: a.playlistId,
+            recentKey: a.recentKey,
+            onPlayPrevious: onPrev,
+            onPlayNext: onNext,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/settings',
+        builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(path: '/logs', builder: (context, state) => const LogsScreen()),
+      GoRoute(
+        path: '/playlists',
+        builder: (context, state) => PlaylistsScreen(
+          onAddPlaylist: () => context.push('/import'),
+          onSelected: (p) => context.go('/home'),
+        ),
+      ),
+      GoRoute(
+        path: '/import',
+        builder: (context, state) =>
+            ImportScreen(onImported: () => context.go('/home')),
+      ),
+      GoRoute(
+        path: '/onboarding',
+        builder: (context, state) =>
+            OnboardingScreen(onGetStarted: () => context.go('/import')),
+      ),
+    ],
+  );
+}
+
+void _openFavorite(BuildContext c, GridEntry e) {
+  if (e.badge == 'LIVE') {
+    c.push(
+      '/player',
+      extra: PlayerArgs(
+        itemKey: 'channel:${e.id}',
+        url: e.streamUrl ?? '',
+        title: e.title,
+        kind: MediaKind.channel,
+        playlistId: e.playlistId,
+      ),
+    );
+    return;
+  }
+  _openGridEntry(c, e, origin: 'favorites');
+}
+
+void _openGridEntry(BuildContext c, GridEntry e, {String origin = 'grid'}) {
+  if (e.isSeries) {
+    c.push(
+      '/details/series',
+      extra: Series(
+        id: e.id,
+        playlistId: e.playlistId,
+        title: e.title,
+        posterUrl: e.posterUrl,
+      ),
+    );
+  } else {
+    c.push(
+      '/details/movie',
+      extra: VodItem(
+        id: e.id,
+        playlistId: e.playlistId,
+        title: e.title,
+        posterUrl: e.posterUrl,
+        streamUrl: e.streamUrl ?? '',
+      ),
+    );
+  }
+}
+
+void _openSearchEntry(BuildContext c, SearchEntry e) {
+  switch (e.kind) {
+    case SearchEntryKind.movie:
+      c.push(
+        '/details/movie',
+        extra: VodItem(
+          id: e.id,
+          playlistId: e.playlistId,
+          title: e.title,
+          posterUrl: e.posterUrl,
+          streamUrl: e.streamUrl ?? '',
+        ),
+      );
+    case SearchEntryKind.series:
+      c.push(
+        '/details/series',
+        extra: Series(
+          id: e.id,
+          playlistId: e.playlistId,
+          title: e.title,
+          posterUrl: e.posterUrl,
+        ),
+      );
+    case SearchEntryKind.channel:
+      c.push(
+        '/player',
+        extra: PlayerArgs(
+          itemKey: 'channel:${e.id}',
+          url: e.streamUrl ?? '',
+          title: e.title,
+          kind: MediaKind.channel,
+          playlistId: e.playlistId,
+        ),
+      );
+  }
+}
