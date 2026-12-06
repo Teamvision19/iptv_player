@@ -46,10 +46,13 @@ jobs:
               txt = re.sub(r'<string name=\"app_name\">[^<]*</string>', '<string name=\"app_name\">Douro Digital TV</string>', txt)
               open(f, 'w').write(txt)
           "
-            - run: flutter build apk --release
+      - run: flutter pub get
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - run: flutter build apk --release
       - run: mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Douro-Digital-TV.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Douro-Digital-TV
           path: build/app/outputs/flutter-apk/Douro-Digital-TV.apk
+
 
