@@ -8,6 +8,7 @@ import 'package:fvp/fvp.dart' as fvp;
 import 'package:video_player/video_player.dart';
 
 import '../../core/di/injection.dart';
+import '../../core/remote/remote_panel_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/models.dart';
@@ -44,15 +45,16 @@ class _MultiScreenViewState extends State<_MultiScreenView> {
   int _slotsCount = 4;
   int _activeAudioSlot = 0;
 
-  final List<Channel?> _selectedChannels = [null, null, null, null];
-  final List<VideoPlayerController?> _controllers = [null, null, null, null];
-  final List<String?> _errors = [null, null, null, null];
+  final List<Channel?> _selectedChannels = List<Channel?>.filled(4, null);
+  final List<VideoPlayerController?> _controllers =
+      List<VideoPlayerController?>.filled(4, null);
+  final List<String?> _errors = List<String?>.filled(4, null);
 
   @override
   void initState() {
     super.initState();
     _ensureFvpRegistered();
-    SystemChrome.setPreferredOrientations([
+    SystemChrome.setPreferredOrientations(<DeviceOrientation>[
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
@@ -63,11 +65,11 @@ class _MultiScreenViewState extends State<_MultiScreenView> {
     if (_fvpInitialized) return;
     fvp.registerWith(
       options: Platform.isAndroid
-          ? {
+          ? <String, dynamic>{
               'maxWidth': 1280,
               'maxHeight': 720,
               'tunnel': false,
-              'player': {'buffer': '2000+30000'},
+              'player': <String, dynamic>{'buffer': '2000+30000'},
             }
           : null,
     );
@@ -79,7 +81,7 @@ class _MultiScreenViewState extends State<_MultiScreenView> {
     for (final c in _controllers) {
       c?.dispose();
     }
-    SystemChrome.setPreferredOrientations([
+    SystemChrome.setPreferredOrientations(<DeviceOrientation>[
       DeviceOrientation.portraitUp,
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
@@ -98,8 +100,13 @@ class _MultiScreenViewState extends State<_MultiScreenView> {
     await old?.dispose();
 
     try {
+      final rawUri = Uri.parse(channel.streamUrl);
+      final effectiveUri = sl.isRegistered<RemotePanelService>()
+          ? sl<RemotePanelService>().rewriteUri(rawUri)
+          : rawUri;
+
       final ctrl = VideoPlayerController.networkUrl(
-        Uri.parse(channel.streamUrl),
+        effectiveUri,
         viewType: VideoViewType.textureView,
         videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
       );
@@ -150,6 +157,8 @@ class _MultiScreenViewState extends State<_MultiScreenView> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final screenCounts = <int>{2, 3, 4};
+
     return BlocBuilder<LiveCubit, LiveState>(
       builder: (context, state) {
         final channels = state.channels;
@@ -164,8 +173,8 @@ class _MultiScreenViewState extends State<_MultiScreenView> {
               'Multi-Ecrã (${channels.length} canais)',
               style: const TextStyle(fontSize: 15),
             ),
-            actions: [
-              for (final count in)
+            actions: <Widget>[
+              for (final count in screenCounts)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
                   child: ElevatedButton(
@@ -192,7 +201,7 @@ class _MultiScreenViewState extends State<_MultiScreenView> {
   Widget _buildLayout(AppPalette p, List<Channel> channels) {
     if (_slotsCount == 2) {
       return Row(
-        children: [
+        children: <Widget>[
           Expanded(child: _buildSlot(0, p, channels)),
           Expanded(child: _buildSlot(1, p, channels)),
         ],
@@ -200,12 +209,12 @@ class _MultiScreenViewState extends State<_MultiScreenView> {
     }
     if (_slotsCount == 3) {
       return Column(
-        children: [
+        children: <Widget>[
           Expanded(flex: 3, child: _buildSlot(0, p, channels)),
           Expanded(
             flex: 2,
             child: Row(
-              children: [
+              children: <Widget>[
                 Expanded(child: _buildSlot(1, p, channels)),
                 Expanded(child: _buildSlot(2, p, channels)),
               ],
@@ -215,10 +224,10 @@ class _MultiScreenViewState extends State<_MultiScreenView> {
       );
     }
     return Column(
-      children: [
+      children: <Widget>[
         Expanded(
           child: Row(
-            children: [
+            children: <Widget>[
               Expanded(child: _buildSlot(0, p, channels)),
               Expanded(child: _buildSlot(1, p, channels)),
             ],
@@ -226,7 +235,7 @@ class _MultiScreenViewState extends State<_MultiScreenView> {
         ),
         Expanded(
           child: Row(
-            children: [
+            children: <Widget>[
               Expanded(child: _buildSlot(2, p, channels)),
               Expanded(child: _buildSlot(3, p, channels)),
             ],
@@ -254,7 +263,7 @@ class _MultiScreenViewState extends State<_MultiScreenView> {
         ),
         child: Stack(
           fit: StackFit.expand,
-          children: [
+          children: <Widget>[
             if (ctrl != null && ctrl.value.isInitialized)
               GestureDetector(
                 onTap: () => _selectAudioSlot(index),
@@ -271,7 +280,7 @@ class _MultiScreenViewState extends State<_MultiScreenView> {
               Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  children: [
+                  children: <Widget>[
                     Text(err, style: const TextStyle(color: Colors.redAccent)),
                     const SizedBox(height: 8),
                     ElevatedButton(
@@ -304,19 +313,19 @@ class _MultiScreenViewState extends State<_MultiScreenView> {
                 left: 6,
                 right: 6,
                 child: Row(
-                  children: [
+                  children: <Widget>[
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
                         color: Colors.black87,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isAudio ? Icons.volume_up : Icons.volume_off,
-                            size: 16,
+borderRadius: BorderRadius.circular(6),
+),
+child: Row(
+mainAxisSize: MainAxisSize.min,
+children: [
+Icon(
+isAudio ? Icons.volume_up : Icons.volume_off,
+size: 16,
 color: isAudio ? p.accent : Colors.white54,
 ),
 const SizedBox(width: 6),
