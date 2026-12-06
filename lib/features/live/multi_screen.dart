@@ -62,11 +62,27 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
   }
 
   void _listenChannels() {
-    _playlistSub = sl<PlaylistRepository>().active().listen((active) {
+    _playlistSub = sl<PlaylistRepository>().active().listen((active) async {
       _channelsSub?.cancel();
-      if (active != null) {
+      String? targetId = active?.id;
+
+      if (targetId == null) {
+        final res = await sl<PlaylistRepository>().all();
+        final dynamic r = res;
+        try {
+          final list = (r as dynamic).value as List<Playlist>?;
+          if (list != null && list.isNotEmpty) targetId = list.first.id;
+        } catch (_) {
+          try {
+            final list = (r as dynamic).data as List<Playlist>?;
+            if (list != null && list.isNotEmpty) targetId = list.first.id;
+          } catch (_) {}
+        }
+      }
+
+      if (targetId != null) {
         _channelsSub =
-            sl<ContentRepository>().channels(active.id).listen((list) {
+            sl<ContentRepository>().channels(targetId).listen((list) {
           if (mounted) {
             setState(() {
               _allChannels = list;
@@ -136,13 +152,7 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
 
   Future<void> _pickChannel(int slot) async {
     if (_allChannels.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Nenhum canal carregado na lista ativa.'),
-          duration: Duration(seconds: 2),
-        ),
-      );
-      return;
+      _listenChannels();
     }
     final chosen = await showModalBottomSheet<Channel>(
       context: context,
@@ -409,17 +419,24 @@ class _ChannelPickerSheetState extends State<_ChannelPickerSheet> {
             ),
           ),
           Expanded(
-            child: ListView.builder(
-              itemCount: filtered.length,
-              itemBuilder: (ctx, i) {
-                final ch = filtered[i];
-                return ListTile(
-                  autofocus: i == 0,
-                  title: Text(ch.name, style: TextStyle(color: p.fg)),
-                  onTap: () => Navigator.of(context).pop(ch),
-                );
-              },
-            ),
+            child: filtered.isEmpty
+                ? Center(
+                    child: Text(
+                      'Nenhum canal encontrado',
+                      style: TextStyle(color: p.fg.withValues(alpha: 0.7)),
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: filtered.length,
+                    itemBuilder: (ctx, i) {
+                      final ch = filtered[i];
+                      return ListTile(
+                        autofocus: i == 0,
+                        title: Text(ch.name, style: TextStyle(color: p.fg)),
+                        onTap: () => Navigator.of(context).pop(ch),
+                      );
+                    },
+                  ),
           ),
         ],
       ),
