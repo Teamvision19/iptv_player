@@ -78,14 +78,13 @@ class PlayerArgs {
 GoRouter buildRouter() {
   return GoRouter(
     initialLocation: '/home',
-        redirect: (context, state) async {
+    redirect: (context, state) async {
       final path = state.uri.path;
       if (path == '/import') return null;
       final activePlaylist = await sl<PlaylistRepository>().active().first;
       if (activePlaylist == null) return '/import';
       return null;
     },
-
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -94,10 +93,10 @@ GoRouter buildRouter() {
             NavDestinationData(Icons.home_outlined, t.home),
             NavDestinationData(Icons.favorite_border, t.favorites),
             NavDestinationData(Icons.live_tv_outlined, t.live),
-            NavDestinationData(Icons.grid_view_rounded, 'Multi-Ecrã'),
             NavDestinationData(Icons.movie_outlined, t.movies),
             NavDestinationData(Icons.video_library_outlined, t.series),
             NavDestinationData(Icons.search, t.search),
+            NavDestinationData(Icons.grid_view_rounded, 'Multi-Ecrã'),
           ];
           return AdaptiveShell(
             brand: t.brand,
@@ -199,7 +198,8 @@ GoRouter buildRouter() {
                 builder: (context, state) =>
                     SearchScreen(onOpen: (e) => _openSearchEntry(context, e)),
               ),
-                        ),
+            ],
+          ),
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -210,7 +210,7 @@ GoRouter buildRouter() {
           ),
         ],
       ),
-                GoRoute(
+      GoRoute(
         path: '/details/movie',
         builder: (context, state) {
           final movie = state.extra as VodItem?;
