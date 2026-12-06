@@ -6,7 +6,9 @@ import 'package:fvp/fvp.dart' as fvp;
 import 'package:video_player/video_player.dart';
 
 import '../../core/debug_flags.dart';
+import '../../core/di/injection.dart';
 import '../../core/logging/app_logger.dart';
+import '../../core/remote/remote_panel_service.dart';
 
 /// Immutable snapshot of the player state.
 class PlayerStatus extends Equatable {
@@ -62,9 +64,6 @@ class MediaTrack extends Equatable {
 
 /// Abstract interface that all player backends implement.
 abstract class PlayerController {
-  /// Prepares [url] for playback. When [startAt] is given, playback begins
-  /// at that position (resume) — backends apply it in the most reliable way
-  /// they support (video_player: a seek after initialization).
   Future<void> initialize(String url, {Duration? startAt});
   Future<void> play();
   Future<void> pause();
@@ -75,35 +74,15 @@ abstract class PlayerController {
   Duration get position;
   Duration get duration;
   bool get isPlaying;
-
-  /// Best-effort stream quality badge (e.g. resolution like "1280×720").
-  ///
-  /// Returns null until the video is initialized and size info is available.
-  /// Note: real download-speed/bitrate is not exposed by the fvp-via-video_player
-  /// abstraction, so this surfaces video resolution instead.
   String? get streamBadge;
-
-  /// Real-time bitrate from fvp's [MediaInfo.bitRate] (bits per second).
-  ///
-  /// Returns null when unavailable (before init, or when fvp returns 0/throws).
-  /// When playing, fvp updates this to the current network bitrate.
   int? get currentBitRate;
-
-  /// Frees the native player and its decoder but keeps this controller usable:
-  /// [initialize] opens a new one. Used when the app goes to the background.
   Future<void> release();
-
-  /// Tracks of the open stream; empty before [initialize].
   List<MediaTrack> get audioTracks;
   List<MediaTrack> get subtitleTracks;
-
-  /// The playing audio track, and the showing subtitle track (null: off).
   int? get activeAudio;
   int? get activeSubtitle;
-
   void selectAudio(int id);
   void selectSubtitle(int? id);
-
   Future<void> dispose();
 }
 
@@ -116,10 +95,8 @@ class VideoPlayerControllerAdapter implements PlayerController {
   bool _initialized = false;
   double _volume = 1.0;
 
-  /// Whether the underlying [VideoPlayerController] is ready to render.
   bool get isInitialized => _initialized && _controller != null;
 
-  /// The native [VideoPlayerController] — only valid after [initialize].
   VideoPlayerController get nativeController {
     assert(_controller != null, 'Call initialize() first');
     return _controller!;
@@ -128,40 +105,17 @@ class VideoPlayerControllerAdapter implements PlayerController {
   @override
   Future<void> initialize(String url, {Duration? startAt}) async {
     if (!_fvpRegistered) {
-      // fvp/MDK is the player on every platform. On Android TV PowerVR GPUs
-      // MDK's 10-bit EGLConfig corrupts video — MainActivity sets
-      // EGL_SDR_DEPTH=8 (fvp#374).
-      // 'tunnel' is OFF until wang-bin/fvp#420 is fixed in MDK. With it,
-      // MediaCodec writes straight into the platform view's SurfaceView (the
-      // only path that keeps 4K at full rate here: 24fps at 4K24, 56fps at
-      // 4K60, against ~22 through GL), but seeking froze the picture while
-      // audio played, and a frozen decoder is never released. Through GL,
-      // maxWidth/maxHeight scale 4K down to 1080p.
-      // Audio backend: AudioTrack, see kAudioRenderer.
       fvp.registerWith(
         options: Platform.isAndroid
             ? {
                 'maxWidth': 1920,
                 'maxHeight': 1088,
-                // Back to true once fvp#420 is fixed (see above).
                 'tunnel': false,
                 'player': {
                   if (kAudioRenderer.isNotEmpty)
                     'audio.renderer': kAudioRenderer,
-                  // MDK defaults to 1s min / 4s max buffered ahead — too
-                  // shallow for jittery IPTV providers — fvp starved at
-                  // ~5fps input while the provider burst-served 10MB/s,
-                  // where mpv rode the same links with 10-13s cached.
-                  // Docs: "Large
-                  // value is recommended. Latency is not affected."
-                  // 60 s ahead (~45 MB at 6 Mb/s) leaves room for the
-                  // 30 s refill after a stall, see refillAhead.
                   'buffer': '2000+60000',
                 },
-                // MDK's own log. 'info' ships (decoder open/close, seeks,
-                // stream info, errors); FVP_CAPTURE raises it to every line
-                // for upstream reports. main.dart routes both into the
-                // pullable app log.
                 'global': {'logLevel': kFvpCaptureBuild ? 'all' : 'info'},
               }
             : null,
@@ -169,29 +123,28 @@ class VideoPlayerControllerAdapter implements PlayerController {
       _fvpRegistered = true;
     }
 
-    // Re-entrant: PlayerCubit.retry() calls initialize again on the same
-    // adapter, so drop whatever the failed attempt left behind.
     _dropNative('reopen');
     _stuck = false;
     _frozenSince = null;
     _lastPosition = Duration.zero;
 
-    // SurfaceView platform view on Android: its own display layer, which MDK
-    // renders into through GL. Texture path on desktop.
+    final rawUri = Uri.parse(url);
+    final effectiveUri = sl.isRegistered<RemotePanelService>()
+        ? sl<RemotePanelService>().rewriteUri(rawUri)
+        : rawUri;
+
     final c = VideoPlayerController.networkUrl(
-      Uri.parse(url),
+      effectiveUri,
       viewType: Platform.isAndroid
           ? VideoViewType.platformView
           : VideoViewType.textureView,
     );
     _controller = c;
     await c.initialize();
-    // Released while opening (app sent to the background): already disposed.
     if (_controller != c) return;
     _initialized = true;
     _pendingStart = null;
     _endRefill();
-    // fvp reports live streams with a near-infinite duration.
     _isVod = _controller!.value.duration < const Duration(days: 1);
     if (startAt != null && startAt > Duration.zero) {
       if (Platform.isAndroid) {
@@ -228,7 +181,6 @@ class VideoPlayerControllerAdapter implements PlayerController {
     _activeAudio =
         c.getActiveAudioTracks()?.firstOrNull ??
         (_audioTracks.isEmpty ? null : 0);
-    // Off until the player asks for one: MDK would otherwise pick track 0.
     c.setSubtitleTracks(const []);
     _activeSubtitle = null;
     appLog.info(
@@ -237,7 +189,6 @@ class VideoPlayerControllerAdapter implements PlayerController {
     );
   }
 
-  /// A track's display name: its title, else its language, else empty.
   static String trackLabel(Map<String, String> metadata) {
     final title = metadata['title']?.trim() ?? '';
     if (title.isNotEmpty) return title;
@@ -246,8 +197,6 @@ class VideoPlayerControllerAdapter implements PlayerController {
     return _languageNames[lang.toLowerCase()] ?? lang.toUpperCase();
   }
 
-  /// Common ISO 639 codes, named in their own language so no translation is
-  /// needed.
   static const _languageNames = {
     'en': 'English',
     'eng': 'English',
@@ -280,7 +229,6 @@ class VideoPlayerControllerAdapter implements PlayerController {
     'dut': 'Nederlands',
     'nld': 'Nederlands',
   };
-
   @override
   List<MediaTrack> get audioTracks => _audioTracks;
   @override
@@ -292,7 +240,6 @@ class VideoPlayerControllerAdapter implements PlayerController {
 
   @override
   void selectAudio(int id) {
-    // MDK reloads after a track switch; like a skip, that is not a stall.
     _lastSeekAt = DateTime.now();
     _controller?.setAudioTracks([id]);
     _activeAudio = id;
@@ -307,13 +254,7 @@ class VideoPlayerControllerAdapter implements PlayerController {
     appLog.info('subtitle track -> ${id ?? 'off'}');
   }
 
-  /// Picture frozen this long while playing, not buffering: the decoder
-  /// stopped answering (TV 2026-12-04: after deep standby, 4 jammed decoders,
-  /// black video). Waiting longer never brought one back.
   static const stuckAfter = Duration(seconds: 12);
-
-  /// Frozen this long with data loaded ahead counts too, even if MDK reports
-  /// buffering: a jammed decoder can look like a stall that never ends.
   static const stuckWithDataAfter = Duration(seconds: 60);
 
   Timer? _watchdog;
@@ -348,12 +289,8 @@ class VideoPlayerControllerAdapter implements PlayerController {
     }
   }
 
-  /// Native players whose release never finished (fvp#412): each one keeps a
-  /// hardware decoder and its video memory until the app process dies.
   static int leakedPlayers = 0;
 
-  /// Detaches the current native player and frees it in the background,
-  /// logging how long the native release took, or that it never finished.
   Future<void> _dropNative(String why) {
     _endRefill();
     _watchdog?.cancel();
@@ -410,16 +347,9 @@ class VideoPlayerControllerAdapter implements PlayerController {
     _emit();
   }
 
-  /// Seconds of movie/episode to have loaded before playing on after a stall.
-  ///
-  /// MDK resumes once 2 s is loaded, so a provider sending slower than the
-  /// file plays stalls every few seconds (Nov 21 on the TV: 112 stalls in
-  /// 40 min of a 6 Mb/s episode). Holding until 30 s is loaded turns that
-  /// into a few longer waits. Live is left alone: it arrives in real time.
   static const refillAhead = Duration(seconds: 30);
 
   bool _isVod = false;
-  // A seek's own load is not a stall: skips stay quick.
   static const _seekGrace = Duration(seconds: 10);
   DateTime _lastSeekAt = DateTime(0);
   bool _wantPlay = false;
@@ -449,9 +379,6 @@ class VideoPlayerControllerAdapter implements PlayerController {
           v.isPlaying &&
           v.isBuffering &&
           v.position > const Duration(seconds: 3) &&
-          // MDK can report buffering with plenty loaded (switching a track
-          // does): holding then ended at once and restarted, in a loop
-          // that hung the player.
           _loadedAhead(v) < refillAhead) {
         _refilling = true;
         _refillSince = DateTime.now();
@@ -463,8 +390,6 @@ class VideoPlayerControllerAdapter implements PlayerController {
         unawaited(c.pause());
         _refillTimer = Timer.periodic(
           const Duration(milliseconds: 500),
-          // fvp refreshes buffered ranges only when asked for the position,
-          // which video_player stops doing while paused.
           (_) {
             if (_controller != c) return;
             c.position.then((_) {
@@ -521,12 +446,6 @@ class VideoPlayerControllerAdapter implements PlayerController {
     );
   }
 
-  /// Android resume position, applied by [play] once playback is rolling.
-  ///
-  /// On the TV, seeking while the stream opens left the hardware decoder
-  /// black 4 times in 5 (TV logs 2026-11-17/18, tunnel off): the platform
-  /// view's surface attaches mid-seek. Seeks during playback work, so play
-  /// from 0 muted and seek once the first second has played.
   Duration? _pendingStart;
 
   @override
@@ -544,7 +463,6 @@ class VideoPlayerControllerAdapter implements PlayerController {
     final rolling = Completer<void>();
     void check() {
       final v = c.value;
-      // A full second in: the surface is attached and frames are flowing.
       if (v.isPlaying &&
           !v.isBuffering &&
           v.position >= const Duration(seconds: 1)) {
@@ -618,8 +536,6 @@ class VideoPlayerControllerAdapter implements PlayerController {
   int? get currentBitRate {
     if (!_initialized || _controller == null) return null;
     try {
-      // fvp extension on VideoPlayerController: getMediaInfo() returns MediaInfo
-      // whose bitRate field is updated to the real-time value during playback.
       return _controller!.getMediaInfo()?.bitRate;
     } catch (_) {
       return null;
