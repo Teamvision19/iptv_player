@@ -345,8 +345,7 @@ class _ChannelPickerDialogState extends State<_ChannelPickerDialog> {
                         return ListTile(
                           leading: const Icon(Icons.live_tv, color: Colors.white70),
                           title: Text(ch.name, style: const TextStyle(color: Colors.white)),
-                          subtitle: ch.groupTitle != null ? Text(ch.groupTitle!, style: const TextStyle(color: Colors.white54, fontSize: 12)) : null,
-                          onTap: () => Navigator.of(context).pop(ch),
+                                                    onTap: () => Navigator.of(context).pop(ch),
                         );
                       },
                     ),
