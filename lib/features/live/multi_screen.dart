@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:fvp/fvp.dart' as fvp;
 import 'package:video_player/video_player.dart';
 
+import '../../core/debug_flags.dart';
 import '../../core/di/injection.dart';
 import '../../core/remote/remote_panel_service.dart';
 import '../../core/theme/app_palette.dart';
@@ -41,10 +42,14 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
       fvp.registerWith(
         options: Platform.isAndroid
             ? {
-                'maxWidth': 1280,
-                'maxHeight': 720,
+                'maxWidth': 1920,
+                'maxHeight': 1088,
                 'tunnel': false,
-                'player': {'buffer': '2000+30000'},
+                'player': {
+                  if (kAudioRenderer.isNotEmpty)
+                    'audio.renderer': kAudioRenderer,
+                  'buffer': '2000+60000',
+                },
               }
             : null,
       );
@@ -117,8 +122,9 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
 
       final ctrl = VideoPlayerController.networkUrl(
         effectiveUri,
-        viewType: VideoViewType.textureView,
-        httpHeaders: const {'User-Agent': 'IPTVSmartersPlayer'},
+        viewType: Platform.isAndroid
+            ? VideoViewType.platformView
+            : VideoViewType.textureView,
       );
       await ctrl.initialize();
       await ctrl.setVolume(slot == _activeAudioSlot ? 1.0 : 0.0);
@@ -153,10 +159,6 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
       appBar: AppBar(
         backgroundColor: p.bg,
         toolbarHeight: 46,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
         title: const Text(
           'Multi-Ecrã',
           style: TextStyle(fontSize: 16, color: Colors.white),
