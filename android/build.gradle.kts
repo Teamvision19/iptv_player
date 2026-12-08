@@ -2,7 +2,7 @@ allprojects {
     repositories {
         google()
         maven {
-            url = uri("https://" + "https://googleapis.com")
+            url = uri("https://" + "maven-central.storage-download." + "https://googleapis.com")
         }
         mavenCentral()
     }
