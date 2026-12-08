@@ -1,17 +1,13 @@
-import 'dart:io' show Platform;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:fvp/fvp.dart' as fvp;
 import 'package:video_player/video_player.dart';
 
-import '../../core/debug_flags.dart';
 import '../../core/di/injection.dart';
-import '../../core/remote/remote_panel_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/models.dart';
 import '../../data/repositories/repositories.dart';
+import '../player/video_controller.dart';
 
 class MultiScreenPage extends StatefulWidget {
   const MultiScreenPage({super.key});
@@ -21,8 +17,6 @@ class MultiScreenPage extends StatefulWidget {
 }
 
 class _MultiScreenPageState extends State<MultiScreenPage> {
-  static bool _fvpReady = false;
-
   int _slotsCount = 4;
   int _activeAudioSlot = 0;
   List<Channel> _allChannels = [];
@@ -32,29 +26,12 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
   String _searchQuery = '';
 
   final List<Channel?> _selectedChannels = [null, null, null, null];
-  final List<VideoPlayerController?> _controllers = [null, null, null, null];
+  final List<VideoPlayerControllerAdapter?> _adapters = [null, null, null, null];
   final List<String?> _slotErrors = [null, null, null, null];
 
   @override
   void initState() {
     super.initState();
-    if (!_fvpReady) {
-      fvp.registerWith(
-        options: Platform.isAndroid
-            ? {
-                'maxWidth': 1920,
-                'maxHeight': 1088,
-                'tunnel': false,
-                'player': {
-                  if (kAudioRenderer.isNotEmpty)
-                    'audio.renderer': kAudioRenderer,
-                  'buffer': '2000+60000',
-                },
-              }
-            : null,
-      );
-      _fvpReady = true;
-    }
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
@@ -90,11 +67,10 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
       }
     }
   }
-
   @override
   void dispose() {
-    for (final c in _controllers) {
-      c?.dispose();
+    for (final a in _adapters) {
+      a?.dispose();
     }
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
@@ -105,39 +81,29 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
   }
 
   Future<void> _setChannelForSlot(int slot, Channel channel) async {
-    final old = _controllers[slot];
+    final old = _adapters[slot];
     setState(() {
       _selectedChannels[slot] = channel;
-      _controllers[slot] = null;
+      _adapters[slot] = null;
       _slotErrors[slot] = null;
       _pickingForSlot = null;
     });
     await old?.dispose();
 
     try {
-      final rawUri = Uri.parse(channel.streamUrl);
-      final effectiveUri = sl.isRegistered<RemotePanelService>()
-          ? sl<RemotePanelService>().rewriteUri(rawUri)
-          : rawUri;
-
-      final ctrl = VideoPlayerController.networkUrl(
-        effectiveUri,
-        viewType: Platform.isAndroid
-            ? VideoViewType.platformView
-            : VideoViewType.textureView,
-      );
-      await ctrl.initialize();
-      await ctrl.setVolume(slot == _activeAudioSlot ? 1.0 : 0.0);
-      await ctrl.play();
+      final adapter = VideoPlayerControllerAdapter();
+      await adapter.initialize(channel.streamUrl);
+      await adapter.setVolume(slot == _activeAudioSlot ? 1.0 : 0.0);
+      await adapter.play();
 
       if (mounted) {
-        setState(() => _controllers[slot] = ctrl);
+        setState(() => _adapters[slot] = adapter);
       } else {
-        await ctrl.dispose();
+        await adapter.dispose();
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _slotErrors[slot] = 'Erro no stream: $e');
+        setState(() => _slotErrors[slot] = 'URL: ${channel.streamUrl}\nErro: $e');
       }
     }
   }
@@ -145,7 +111,7 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
   void _selectAudioSlot(int slot) {
     setState(() => _activeAudioSlot = slot);
     for (int i = 0; i < 4; i++) {
-      _controllers[i]?.setVolume(i == slot ? 1.0 : 0.0);
+      _adapters[i]?.setVolume(i == slot ? 1.0 : 0.0);
     }
   }
 
@@ -208,7 +174,6 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
       ),
     );
   }
-
   Widget _buildChannelOverlay(AppPalette p) {
     final filtered = _allChannels
         .where((c) => c.name.toLowerCase().contains(_searchQuery.toLowerCase()))
@@ -320,7 +285,7 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
   }
 
   Widget _buildSlot(int index, AppPalette p) {
-    final ctrl = _controllers[index];
+    final adapter = _adapters[index];
     final ch = _selectedChannels[index];
     final err = _slotErrors[index];
     final isAudio = _activeAudioSlot == index;
@@ -358,22 +323,22 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
                   padding: const EdgeInsets.all(8),
                   child: Text(
                     err,
-                    style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+                    style: const TextStyle(color: Colors.redAccent, fontSize: 11),
                     textAlign: TextAlign.center,
                   ),
                 ),
               )
-            else if (ctrl != null && ctrl.value.isInitialized)
+            else if (adapter != null && adapter.isInitialized)
               FittedBox(
                 fit: BoxFit.contain,
                 child: SizedBox(
-                  width: ctrl.value.size.width > 0
-                      ? ctrl.value.size.width
+                  width: adapter.nativeController.value.size.width > 0
+                      ? adapter.nativeController.value.size.width
                       : 1280,
-                  height: ctrl.value.size.height > 0
-                      ? ctrl.value.size.height
+                  height: adapter.nativeController.value.size.height > 0
+                      ? adapter.nativeController.value.size.height
                       : 720,
-                  child: VideoPlayer(ctrl),
+                  child: VideoPlayer(adapter.nativeController),
                 ),
               )
             else if (ch != null)
@@ -435,4 +400,3 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
     );
   }
 }
-
