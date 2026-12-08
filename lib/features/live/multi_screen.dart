@@ -1,8 +1,12 @@
+import 'dart:io' show Platform;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:fvp/fvp.dart' as fvp;
 import 'package:video_player/video_player.dart';
 
 import '../../core/di/injection.dart';
+import '../../core/remote/remote_panel_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/models.dart';
@@ -16,6 +20,8 @@ class MultiScreenPage extends StatefulWidget {
 }
 
 class _MultiScreenPageState extends State<MultiScreenPage> {
+  static bool _fvpReady = false;
+
   int _slotsCount = 4;
   int _activeAudioSlot = 0;
   List<Channel> _allChannels = [];
@@ -31,6 +37,19 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
   @override
   void initState() {
     super.initState();
+    if (!_fvpReady) {
+      fvp.registerWith(
+        options: Platform.isAndroid
+            ? {
+                'maxWidth': 1280,
+                'maxHeight': 720,
+                'tunnel': false,
+                'player': {'buffer': '2000+30000'},
+              }
+            : null,
+      );
+      _fvpReady = true;
+    }
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
@@ -67,7 +86,7 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
     }
   }
 
-    @override
+  @override
   void dispose() {
     for (final c in _controllers) {
       c?.dispose();
@@ -91,8 +110,14 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
     await old?.dispose();
 
     try {
+      final rawUri = Uri.parse(channel.streamUrl);
+      final effectiveUri = sl.isRegistered<RemotePanelService>()
+          ? sl<RemotePanelService>().rewriteUri(rawUri)
+          : rawUri;
+
       final ctrl = VideoPlayerController.networkUrl(
-        Uri.parse(channel.streamUrl),
+        effectiveUri,
+        viewType: VideoViewType.textureView,
         httpHeaders: const {'User-Agent': 'IPTVSmartersPlayer'},
       );
       await ctrl.initialize();
@@ -182,7 +207,7 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
     );
   }
 
-    Widget _buildChannelOverlay(AppPalette p) {
+  Widget _buildChannelOverlay(AppPalette p) {
     final filtered = _allChannels
         .where((c) => c.name.toLowerCase().contains(_searchQuery.toLowerCase()))
         .toList();
@@ -340,8 +365,12 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
               FittedBox(
                 fit: BoxFit.contain,
                 child: SizedBox(
-                  width: ctrl.value.size.width,
-                  height: ctrl.value.size.height,
+                  width: ctrl.value.size.width > 0
+                      ? ctrl.value.size.width
+                      : 1280,
+                  height: ctrl.value.size.height > 0
+                      ? ctrl.value.size.height
+                      : 720,
                   child: VideoPlayer(ctrl),
                 ),
               )
@@ -404,3 +433,4 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
     );
   }
 }
+
