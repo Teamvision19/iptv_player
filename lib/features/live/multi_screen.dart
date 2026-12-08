@@ -58,15 +58,16 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
           _loading = false;
         });
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         setState(() {
-          _statusError = 'Erro ao carregar canais: $e';
+          _statusError = 'Não foi possível carregar a lista de canais.';
           _loading = false;
         });
       }
     }
   }
+
   @override
   void dispose() {
     for (final a in _adapters) {
@@ -101,9 +102,9 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
       } else {
         await adapter.dispose();
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
-        setState(() => _slotErrors[slot] = 'URL: ${channel.streamUrl}\nErro: $e');
+        setState(() => _slotErrors[slot] = 'Canal indisponível ou offline.');
       }
     }
   }
@@ -174,6 +175,7 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
       ),
     );
   }
+
   Widget _buildChannelOverlay(AppPalette p) {
     final filtered = _allChannels
         .where((c) => c.name.toLowerCase().contains(_searchQuery.toLowerCase()))
@@ -323,7 +325,7 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
                   padding: const EdgeInsets.all(8),
                   child: Text(
                     err,
-                    style: const TextStyle(color: Colors.redAccent, fontSize: 11),
+                    style: const TextStyle(color: Colors.redAccent, fontSize: 12),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -400,3 +402,4 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
     );
   }
 }
+
