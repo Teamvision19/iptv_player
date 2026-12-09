@@ -88,7 +88,7 @@ dev_dependencies:
 
 # App launcher icon generation (run: dart run flutter_launcher_icons).
 flutter_launcher_icons:
-    android: true
+  android: true
   ios: false
   image_path: "logo.png"
   min_sdk_android: 21
