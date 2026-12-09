@@ -99,7 +99,7 @@ GoRouter buildRouter() {
             NavDestinationData(Icons.grid_view_rounded, 'Multi-Ecrã'),
           ];
           return AdaptiveShell(
-            brand: t.brand,
+            brand: 'Douro Digital TV',
             currentIndex: navigationShell.currentIndex,
             onSelect: navigationShell.goBranch,
             destinations: dests,
