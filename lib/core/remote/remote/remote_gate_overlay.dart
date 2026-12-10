@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../data/credential_store.dart';
+import '../../../data/repositories/repositories.dart';
+import '../../di/injection.dart';
 import 'remote_panel_service.dart';
 
 class RemoteGateOverlay extends StatefulWidget {
@@ -41,7 +44,18 @@ class _RemoteGateOverlayState extends State<RemoteGateOverlay> {
     }
   }
 
-  void _checkPopups() {
+  Future<String?> _getCurrentUsername() async {
+    try {
+      final active = await sl<PlaylistRepository>().active().first;
+      if (active == null) return null;
+      final creds = await sl<CredentialStore>().read(active.id);
+      return creds?.username;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _checkPopups() async {
     final cfg = widget.service.config;
     if (cfg.maintenanceMode) return;
 
@@ -55,11 +69,13 @@ class _RemoteGateOverlayState extends State<RemoteGateOverlay> {
       return;
     }
 
-    if (cfg.announcementEnabled &&
-        cfg.announcementMessage.isNotEmpty &&
-        !_announcementShown) {
-      _announcementShown = true;
-      _showAnnouncementDialog(cfg);
+    if (!_announcementShown) {
+      final currentUser = await _getCurrentUsername();
+      if (!mounted) return;
+      if (cfg.shouldShowAnnouncementFor(currentUser)) {
+        _announcementShown = true;
+        _showAnnouncementDialog(cfg);
+      }
     }
   }
 
