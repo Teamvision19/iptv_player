@@ -15,6 +15,7 @@ class RemotePanelConfig {
   final String announcementMessage;
   final String announcementButtonText;
   final String announcementButtonUrl;
+  final String announcementTargetUser;
 
   final String latestVersion;
   final String minRequiredVersion;
@@ -40,6 +41,7 @@ class RemotePanelConfig {
     this.announcementMessage = '',
     this.announcementButtonText = '',
     this.announcementButtonUrl = '',
+    this.announcementTargetUser = '',
     this.latestVersion = '1.0.3',
     this.minRequiredVersion = '1.0.3',
     this.forceUpdate = false,
@@ -54,6 +56,21 @@ class RemotePanelConfig {
     this.enableEpg = true,
     this.blockVpn = false,
   });
+
+  bool shouldShowAnnouncementFor(String? currentUsername) {
+    if (!announcementEnabled || announcementMessage.trim().isEmpty) {
+      return false;
+    }
+    if (announcementTargetUser.isEmpty ||
+        announcementTargetUser.toUpperCase() == 'TODOS') {
+      return true;
+    }
+    if (currentUsername == null || currentUsername.trim().isEmpty) {
+      return false;
+    }
+    return announcementTargetUser.toLowerCase() ==
+        currentUsername.trim().toLowerCase();
+  }
 
   factory RemotePanelConfig.fromJson(Map<String, dynamic> json) {
     final dns = (json['dns'] as Map<String, dynamic>?) ?? {};
@@ -73,6 +90,7 @@ class RemotePanelConfig {
       announcementMessage: ann['message']?.toString() ?? '',
       announcementButtonText: ann['button_text']?.toString() ?? '',
       announcementButtonUrl: ann['button_url']?.toString() ?? '',
+      announcementTargetUser: ann['target_user']?.toString().trim() ?? '',
       latestVersion: ota['latest_version']?.toString() ?? '1.0.3',
       minRequiredVersion: ota['min_required_version']?.toString() ?? '1.0.3',
       forceUpdate: ota['force_update'] == true,
@@ -94,7 +112,6 @@ class RemotePanelConfig {
 class RemotePanelService extends ChangeNotifier {
   static const String baseUrl =
       'https://workers.dev';
-  // Mesma chave definida em APP_SECRET_KEY no Cloudflare
   static const String appSecretKey = 'DouroApp2026_X9kP2m';
   static const String currentAppVersion = '1.0.3';
 
@@ -121,7 +138,6 @@ class RemotePanelService extends ChangeNotifier {
     return config.dnsServers.first;
   }
 
-  /// Carrega configuração do Cloudflare e resolve o DNS saudável
   Future<void> initialize() async {
     try {
       final res = await _dio.get('/api/config');
@@ -133,9 +149,7 @@ class RemotePanelService extends ChangeNotifier {
         await _resolveHealthyDns();
         notifyListeners();
       }
-    } catch (_) {
-      // Se estiver sem internet ao abrir, mantém defaults sem bloquear a app
-    }
+    } catch (_) {}
   }
 
   Future<void> _resolveHealthyDns() async {
@@ -183,7 +197,6 @@ class RemotePanelService extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// Reescreve qualquer URL que pertença a um dos 3 DNS para o DNS ativo saudável
   Uri rewriteUri(Uri original) {
     final target = activeDns;
     if (target == null || config.dnsServers.isEmpty) return original;
