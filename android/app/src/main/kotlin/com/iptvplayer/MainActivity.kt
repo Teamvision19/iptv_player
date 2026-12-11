@@ -1,4 +1,4 @@
-package com.example.iptv_player // <-- MANTÉM A LINHA "package ..." ORIGINAL QUE JÁ ESTÁ NO TOPO DO TEU FICHEIRO!
+package com.iptvplayer
 
 import android.os.Bundle
 import android.view.WindowManager
