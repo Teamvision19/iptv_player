@@ -1,45 +1,78 @@
-import 'package:get_it/get_it.dart';
+import 'dart:async';
+import 'dart:io';
 
-import '../../data/credential_store.dart';
-import '../../data/credential_store_drift.dart';
-import '../../data/db/database.dart';
-import '../../data/repositories/drift_repositories.dart';
-import '../../data/repositories/fakes/fake_repositories.dart';
-import '../../data/repositories/repositories.dart';
-import '../sync_service.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:hydrated_bloc/hydrated_bloc.dart';
+import 'package:logging/logging.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
-/// Global service locator.
-final GetIt sl = GetIt.instance;
+import 'app.dart';
+import 'core/debug_flags.dart';
+import 'core/device.dart';
+import 'core/logging/app_logger.dart';
+import 'core/di/injection.dart';
+import 'core/remote/remote_panel_service.dart';
+import 'core/sync_service.dart';
 
-/// Registers app dependencies using in-memory fakes.
-/// Used by widget tests and the DI test. Registers an [InMemoryCredentialStore]
-/// so [ImportScreen] can resolve [CredentialStore] from the service locator.
-Future<void> configureDependencies() async {
-  sl.registerLazySingleton<CredentialStore>(InMemoryCredentialStore.new);
-  sl.registerLazySingleton<PlaylistRepository>(FakePlaylistRepository.new);
-  sl.registerLazySingleton<ContentRepository>(FakeContentRepository.new);
-  sl.registerLazySingleton<EpgRepository>(FakeEpgRepository.new);
-  sl.registerLazySingleton<PlaybackRepository>(FakePlaybackRepository.new);
-  sl.registerLazySingleton<SyncService>(
-      () => SyncService(sl<PlaylistRepository>(), sl<ContentRepository>()));
+class _IptvHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    final client = super.createHttpClient(context);
+    client.userAgent = 'IPTVSmartersPlayer';
+    client.badCertificateCallback =
+        (X509Certificate cert, String host, int port) => true;
+    return client;
+  }
 }
 
-/// Registers production dependencies backed by the real drift database.
-/// Tests should continue using [configureDependencies] (fakes).
-Future<void> configureProductionDependencies() async {
-  final db = AppDatabase();
-  sl.registerSingleton<AppDatabase>(db);
+Future<void> main() async {
+  HttpOverrides.global = _IptvHttpOverrides();
+  WidgetsFlutterBinding.ensureInitialized();
 
-  final creds = DriftCredentialStore(db);
-  sl.registerSingleton<CredentialStore>(creds);
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
+  ]);
+  await WakelockPlus.enable();
 
-  sl.registerLazySingleton<PlaylistRepository>(
-      () => DriftPlaylistRepository(db));
-  sl.registerLazySingleton<ContentRepository>(
-      () => DriftContentRepository(db, credentialStore: creds));
-  sl.registerLazySingleton<EpgRepository>(() => EpgRepositoryImpl(db));
-  sl.registerLazySingleton<PlaybackRepository>(
-      () => DriftPlaybackRepository(db));
-  sl.registerLazySingleton<SyncService>(
-      () => SyncService(sl<PlaylistRepository>(), sl<ContentRepository>()));
+  await initAppLogging();
+  FlutterError.onError = (details) {
+    appLog.handle(details.exception, details.stack, 'FlutterError');
+    FlutterError.presentError(details);
+  };
+  Logger.root.level = kFvpCaptureBuild ? Level.ALL : Level.INFO;
+  Logger.root.onRecord.listen((r) {
+    if (!kFvpCaptureBuild && isMdkProgressNoise(r.message)) return;
+    final line = '[${r.loggerName}] ${r.message}';
+    if (r.level >= Level.SEVERE) {
+      appLog.error(line);
+    } else if (r.level >= Level.WARNING) {
+      appLog.warning(line);
+    } else {
+      appLog.debug(line);
+    }
+    if (kFvpCaptureBuild) {
+      // ignore: avoid_print
+      print('[${r.loggerName}] ${r.level.name}: ${r.message}');
+    }
+  });
+  HydratedBloc.storage = await HydratedStorage.build(
+    storageDirectory: HydratedStorageDirectory(
+      (await getApplicationSupportDirectory()).path,
+    ),
+  );
+  await configureProductionDependencies();
+
+  final remotePanel = RemotePanelService();
+  sl.registerSingleton<RemotePanelService>(remotePanel);
+  await remotePanel.initialize();
+
+  await Device.init();
+  AppLifecycleListener(onPause: flushAppLog, onDetach: flushAppLog);
+
+  runApp(const NoorApp());
+
+  unawaited(sl<SyncService>().syncActive());
 }
