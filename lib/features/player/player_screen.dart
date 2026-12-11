@@ -383,10 +383,9 @@ class _PlayerScreenState extends State<PlayerScreen>
   static String _trackName(AppLocalizations l10n, MediaTrack t) =>
       t.label.isNotEmpty ? t.label : l10n.trackNumber(t.id + 1);
 
-  @override
+   @override
   void dispose() {
-        SystemChrome.setPreferredOrientations([
-      DeviceOrientation.portraitUp,
+    SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
