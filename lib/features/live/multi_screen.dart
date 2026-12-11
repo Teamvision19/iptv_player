@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../core/di/injection.dart';
 import '../../core/theme/app_palette.dart';
@@ -8,7 +9,6 @@ import '../../core/theme/app_theme.dart';
 import '../../data/models/models.dart';
 import '../../data/repositories/repositories.dart';
 import '../player/video_controller.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 
 class MultiScreenPage extends StatefulWidget {
   const MultiScreenPage({super.key});
@@ -75,17 +75,12 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
     for (final a in _adapters) {
       a?.dispose();
     }
+    WakelockPlus.disable();
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
-    @override
-void dispose() {
-  for (final a in _adapters) {
-    a?.dispose();
-  }
-  WakelockPlus.disable();
     super.dispose();
   }
 
@@ -410,5 +405,3 @@ void dispose() {
     );
   }
 }
-}
-
