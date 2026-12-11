@@ -83,82 +83,151 @@ class _ImportViewState extends State<_ImportView> {
     return Scaffold(
       backgroundColor: p.bg,
       resizeToAvoidBottomInset: false,
-      appBar: AppBar(
-        backgroundColor: p.bg,
-        title: Text(
-          'Iniciar Sessão',
-          style: textTheme.titleLarge?.copyWith(color: p.fg),
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 16),
-              _field(
-                key: const ValueKey('import-username'),
-                controller: _usernameController,
-                focusNode: _usernameFocus,
-                label: l10n.username,
-                p: p,
-                textTheme: textTheme,
-              ),
-              const SizedBox(height: 16),
-              _field(
-                key: const ValueKey('import-password'),
-                controller: _passwordController,
-                focusNode: _passwordFocus,
-                label: l10n.password,
-                p: p,
-                textTheme: textTheme,
-                obscure: true,
-                isLast: true,
-                suffix: Semantics(
-                  label:
-                      _passwordVisible ? l10n.hidePassword : l10n.showPassword,
-                  child: IconButton(
-                    tooltip: _passwordVisible
-                        ? l10n.hidePassword
-                        : l10n.showPassword,
-                    icon: Icon(
-                      _passwordVisible
-                          ? Icons.visibility_off
-                          : Icons.visibility,
-                      color: p.dim,
+      body: SafeArea(
+        child: Row(
+          children: [
+            // Lado Esquerdo: Marca e Logótipo Douro Digital TV
+            Expanded(
+              flex: 4,
+              child: Container(
+                padding: const EdgeInsets.all(28),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [p.surface2, p.bg],
+                  ),
+                  border: const Border(
+                    right: BorderSide(color: Colors.white10),
+                  ),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: p.accent.withValues(alpha: 0.15),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: p.accent, width: 2),
+                      ),
+                      child: Icon(
+                        Icons.live_tv_rounded,
+                        size: 54,
+                        color: p.accent,
+                      ),
                     ),
-                    onPressed: () =>
-                        setState(() => _passwordVisible = !_passwordVisible),
+                    const SizedBox(height: 18),
+                    Text(
+                      'DOURO DIGITAL TV',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: p.fg,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Introduz os teus dados de acesso',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: p.dim, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // Lado Direito: Formulário horizontal de Utilizador e Palavra-passe
+            Expanded(
+              flex: 6,
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 16),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Iniciar Sessão',
+                          style: textTheme.titleLarge?.copyWith(
+                            color: p.fg,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        _field(
+                          key: const ValueKey('import-username'),
+                          controller: _usernameController,
+                          focusNode: _usernameFocus,
+                          label: l10n.username,
+                          p: p,
+                          textTheme: textTheme,
+                        ),
+                        const SizedBox(height: 14),
+                        _field(
+                          key: const ValueKey('import-password'),
+                          controller: _passwordController,
+                          focusNode: _passwordFocus,
+                          label: l10n.password,
+                          p: p,
+                          textTheme: textTheme,
+                          obscure: true,
+                          isLast: true,
+                          suffix: Semantics(
+                            label: _passwordVisible
+                                ? l10n.hidePassword
+                                : l10n.showPassword,
+                            child: IconButton(
+                              tooltip: _passwordVisible
+                                  ? l10n.hidePassword
+                                  : l10n.showPassword,
+                              icon: Icon(
+                                _passwordVisible
+                                    ? Icons.visibility_off
+                                    : Icons.visibility,
+                                color: p.dim,
+                              ),
+                              onPressed: () => setState(
+                                  () => _passwordVisible = !_passwordVisible),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        BlocBuilder<ImportCubit, ImportState>(
+                          buildWhen: (a, b) =>
+                              a.submitting != b.submitting ||
+                              a.error != b.error ||
+                              a.failure != b.failure,
+                          builder: (context, state) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (state.error != null) ...[
+                                  Text(
+                                    _failureText(l10n, state),
+                                    style: textTheme.bodyMedium
+                                        ?.copyWith(color: p.live),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  const SizedBox(height: 12),
+                                ],
+                                _submitButton(
+                                    context, state, p, textTheme, l10n),
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
-              BlocBuilder<ImportCubit, ImportState>(
-                buildWhen: (a, b) =>
-                    a.submitting != b.submitting ||
-                    a.error != b.error ||
-                    a.failure != b.failure,
-                builder: (context, state) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (state.error != null) ...[
-                        Text(
-                          _failureText(l10n, state),
-                          style: textTheme.bodyMedium?.copyWith(color: p.live),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-                      _submitButton(context, state, p, textTheme, l10n),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -189,7 +258,7 @@ class _ImportViewState extends State<_ImportView> {
         focusNode: focusNode,
         controller: controller,
         hint: label,
-        height: 64,
+        height: 58,
         obscureText: obscure,
         showPasswordToggle: obscure,
         backgroundColor: p.surface2,
@@ -263,9 +332,9 @@ class _ImportViewState extends State<_ImportView> {
   }
 
   Future<void> _handleSubmit(BuildContext context) async {
-    final cubit = context.read<ImportCubit>();
     final username = _usernameController.text.trim();
     final password = _passwordController.text.trim();
+    final cubit = context.read<ImportCubit>();
 
     String dns = '';
     if (sl.isRegistered<RemotePanelService>()) {
@@ -294,4 +363,3 @@ String _failureText(AppLocalizations l10n, ImportState state) =>
       ImportFailure.unknown => l10n.importErrorUnknown,
       null => state.error ?? l10n.importErrorUnknown,
     };
-
