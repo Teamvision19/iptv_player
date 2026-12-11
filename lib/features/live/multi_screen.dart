@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../data/models/models.dart';
 import '../../data/repositories/repositories.dart';
 import '../player/video_controller.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 class MultiScreenPage extends StatefulWidget {
   const MultiScreenPage({super.key});
@@ -32,6 +33,7 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
   @override
   void initState() {
     super.initState();
+    WakelockPlus.enable();
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
@@ -78,6 +80,12 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
+    @override
+void dispose() {
+  for (final a in _adapters) {
+    a?.dispose();
+  }
+  WakelockPlus.disable();
     super.dispose();
   }
 
