@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:logging/logging.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'app.dart';
 import 'core/debug_flags.dart';
@@ -28,6 +30,13 @@ class _IptvHttpOverrides extends HttpOverrides {
 Future<void> main() async {
   HttpOverrides.global = _IptvHttpOverrides();
   WidgetsFlutterBinding.ensureInitialized();
+
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
+  ]);
+  await WakelockPlus.enable();
+
   await initAppLogging();
   FlutterError.onError = (details) {
     appLog.handle(details.exception, details.stack, 'FlutterError');
