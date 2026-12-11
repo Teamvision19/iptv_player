@@ -41,6 +41,31 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
     _loadChannels();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!TickerMode.of(context)) {
+      _stopAllStreams();
+    }
+  }
+
+  Future<void> _stopAllStreams() async {
+    bool hadAny = false;
+    for (int i = 0; i < 4; i++) {
+      if (_adapters[i] != null || _selectedChannels[i] != null) {
+        hadAny = true;
+        final old = _adapters[i];
+        _adapters[i] = null;
+        _selectedChannels[i] = null;
+        _slotErrors[i] = null;
+        await old?.dispose();
+      }
+    }
+    if (hadAny && mounted) {
+      setState(() {});
+    }
+  }
+
   Future<void> _loadChannels() async {
     try {
       final active = await sl<PlaylistRepository>().active().first;
@@ -75,9 +100,7 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
     for (final a in _adapters) {
       a?.dispose();
     }
-    WakelockPlus.disable();
     SystemChrome.setPreferredOrientations([
-      DeviceOrientation.portraitUp,
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
@@ -134,6 +157,29 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
           style: TextStyle(fontSize: 16, color: Colors.white),
         ),
         actions: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            child: GestureDetector(
+              onTap: _stopAllStreams,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Colors.redAccent.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: Colors.redAccent),
+                ),
+                child: const Text(
+                  'Parar Tudo',
+                  style: TextStyle(
+                    color: Colors.redAccent,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ),
+          ),
           for (final count in options)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
@@ -179,7 +225,7 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
     );
   }
 
-  Widget _buildChannelOverlay(AppPalette p) {
+    Widget _buildChannelOverlay(AppPalette p) {
     final filtered = _allChannels
         .where((c) => c.name.toLowerCase().contains(_searchQuery.toLowerCase()))
         .toList();
@@ -189,7 +235,7 @@ class _MultiScreenPageState extends State<MultiScreenPage> {
       alignment: Alignment.center,
       child: Container(
         width: 440,
-        height: 320,
+        height: 300,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: p.surface2,
